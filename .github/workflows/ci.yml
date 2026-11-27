@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: zbid
+          POSTGRES_PASSWORD: zbid
+          POSTGRES_DB: zbid_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U zbid -d zbid_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: development
+      APP_DEBUG: "true"
+      SECRET_KEY: ci-test-secret-not-for-production-use-0123456789
+      DATABASE_URL: postgresql+asyncpg://zbid:zbid@localhost:5432/zbid_test
+      DATABASE_URL_SYNC: postgresql+psycopg://zbid:zbid@localhost:5432/zbid_test
+      REDIS_URL: redis://localhost:6379/0
+      TELEGRAM_BOT_TOKEN: ci-placeholder-token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: mypy app
+      - run: alembic upgrade head
+      - run: python -m app.db.seed
+      - run: pytest --cov=app --cov-report=term-missing
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm install
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test

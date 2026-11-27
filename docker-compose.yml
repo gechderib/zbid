@@ -1,0 +1,171 @@
+# Development environment. Bind-mounts source for hot reload; exposes DB/Redis ports to the
+# host for local tooling (never done in docker-compose.prod.yml — see docs/security.md §4
+# and docs/deployment.md).
+name: zbid
+
+networks:
+  zbid_internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redisdata:
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: zbid
+      POSTGRES_PASSWORD: zbid
+      POSTGRES_DB: zbid
+    ports:
+      # Published on a non-default host port: this host may already run its own
+      # system-wide Postgres on 5432 — binding there directly risks a startup race where
+      # whichever one grabs the port first wins (this bit us once already in dev).
+      # Other containers still reach this one at the standard postgres:5432 internally.
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - zbid_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zbid -d zbid"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      # Same reasoning as postgres above — this host may already run a system-wide Redis
+      # on 6379. Containers still reach this one at redis:6379 internally.
+      - "127.0.0.1:56379:6379"
+    volumes:
+      - redisdata:/data
+    networks:
+      - zbid_internal
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot: applies Alembic migrations and seeds RBAC roles/permissions, then exits.
+  # backend/celery_worker/celery_beat all wait for this to finish successfully before
+  # starting, so the schema always exists before anything queries it — including Celery
+  # Beat's very first scheduled tick, which used to crash-loop with "relation does not
+  # exist" on a brand-new database (docs/database.md).
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    command: sh -c "alembic upgrade head && python -m app.db.seed"
+    env_file: .env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - zbid_internal
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - zbid_internal
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app worker --loglevel=info
+    env_file: .env
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - zbid_internal
+    # The image's HEALTHCHECK probes the API's HTTP port, which doesn't exist in this
+    # container (it runs the Celery worker, not uvicorn) — disable rather than let it sit
+    # permanently "unhealthy".
+    healthcheck:
+      disable: true
+
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    command: celery -A app.workers.celery_app beat --loglevel=info
+    env_file: .env
+    healthcheck:
+      disable: true
+    volumes:
+      - ./backend:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - zbid_internal
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    environment:
+      # Overrides vite.config.ts's bare-metal default (localhost:8000) — inside this
+      # container "localhost" is its own loopback, not the backend container.
+      VITE_DEV_API_PROXY_TARGET: http://backend:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - zbid_internal
+    ports:
+      - "127.0.0.1:5173:5173"
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes:
+      - ./infrastructure/nginx/nginx.dev.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    networks:
+      - zbid_internal
+    ports:
+      - "8080:80"

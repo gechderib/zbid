@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from decimal import Decimal
+
+from app.core.config import Settings
+from app.integrations.chapa.client import (
+    ChapaClient,
+    from_chapa_minor_units,
+    to_chapa_minor_units,
+)
+from app.modules.payments.provider import InitializeResult, PaymentProvider, VerifyResult
+
+
+class ChapaPaymentProvider(PaymentProvider):
+    def __init__(self, settings: Settings) -> None:
+        self._client = ChapaClient(
+            base_url=settings.chapa_api_base_url, private_key=settings.chapa_private_key
+        )
+
+    async def initialize(
+        self,
+        *,
+        amount: Decimal,
+        currency: str,
+        merchant_reference: str,
+        customer_email: str | None,
+        customer_phone: str | None,
+        callback_url: str,
+        return_url: str,
+        title: str,
+        description: str,
+    ) -> InitializeResult:
+        response = await self._client.initialize_transaction(
+            amount_minor_units=to_chapa_minor_units(amount, currency),
+            currency=currency,
+            merchant_reference=merchant_reference,
+            customer_email=customer_email,
+            customer_phone=customer_phone,
+            callback_url=callback_url,
+            return_url=return_url,
+            title=title,
+            description=description,
+        )
+        return InitializeResult(
+            checkout_url=response.checkout_url, provider_reference=response.chapa_reference
+        )
+
+    async def verify(self, merchant_reference: str) -> VerifyResult:
+        response = await self._client.verify_transaction(merchant_reference)
+        currency = response.currency or "ETB"
+        return VerifyResult(
+            is_successful=response.status == "SUCCESS",
+            provider_status=response.status,
+            amount=from_chapa_minor_units(response.amount_minor_units, currency),
+            currency=currency,
+            merchant_reference=response.merchant_reference,
+            provider_reference=response.chapa_reference,
+        )

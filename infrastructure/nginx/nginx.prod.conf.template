@@ -1,0 +1,103 @@
+# Production reverse proxy template. Rendered by infrastructure/scripts/render-nginx-config.sh
+# at deploy time — never hand-edit a generated nginx.conf in place; edit this template and
+# the admin CIDR env var instead (docs/security.md §4, Layer 1).
+#
+# Placeholders substituted by the render script:
+#   __ADMIN_ALLOW_LINES__   -> one "allow <cidr>;" line per entry in ADMIN_ALLOWED_CIDRS
+#   __SERVER_NAME__         -> public hostname (zbid.et)
+#   __ADMIN_SERVER_NAME__   -> optional separate admin hostname
+
+worker_processes auto;
+
+events {
+    worker_connections 2048;
+}
+
+http {
+    client_max_body_size 10m;
+    proxy_read_timeout 60s;
+    server_tokens off;
+
+    limit_req_zone $binary_remote_addr zone=api_general:10m rate=20r/s;
+    limit_req_zone $binary_remote_addr zone=api_login:10m rate=5r/m;
+
+    upstream backend_upstream {
+        server backend:8000;
+    }
+
+    upstream frontend_upstream {
+        server frontend:8080;
+    }
+
+    server {
+        listen 80;
+        server_name __SERVER_NAME__;
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl http2;
+        server_name __SERVER_NAME__;
+
+        ssl_certificate     /etc/nginx/tls/fullchain.pem;
+        ssl_certificate_key /etc/nginx/tls/privkey.pem;
+        ssl_protocols TLSv1.2 TLSv1.3;
+
+        # Public API — no network restriction, auth/authz happens at the application layer.
+        location /api/v1/auth/login {
+            limit_req zone=api_login burst=5 nodelay;
+            proxy_pass http://backend_upstream;
+            include /etc/nginx/snippets/proxy-headers.conf;
+        }
+
+        location /api/ {
+            limit_req zone=api_general burst=40 nodelay;
+            proxy_pass http://backend_upstream;
+            include /etc/nginx/snippets/proxy-headers.conf;
+        }
+
+        location /ws/ {
+            proxy_pass http://backend_upstream;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            include /etc/nginx/snippets/proxy-headers.conf;
+        }
+
+        # Admin surface — Layer 1 of the four-layer admin network restriction
+        # (docs/security.md §4). Deliberately duplicated here rather than only relying on
+        # the application-level check (Layer 2): a bug in one layer must not remove the
+        # restriction entirely.
+        location /api/v1/admin/ {
+            __ADMIN_ALLOW_LINES__
+            deny all;
+
+            proxy_pass http://backend_upstream;
+            include /etc/nginx/snippets/proxy-headers.conf;
+        }
+
+        location / {
+            proxy_pass http://frontend_upstream;
+            include /etc/nginx/snippets/proxy-headers.conf;
+        }
+    }
+
+    # Optional dedicated admin hostname — additional defense-in-depth beyond path matching,
+    # so the admin surface can also be firewalled/DNS-restricted independently of the public
+    # hostname. Only enabled when __ADMIN_SERVER_NAME__ is configured.
+    server {
+        listen 443 ssl http2;
+        server_name __ADMIN_SERVER_NAME__;
+
+        ssl_certificate     /etc/nginx/tls/fullchain.pem;
+        ssl_certificate_key /etc/nginx/tls/privkey.pem;
+
+        location / {
+            __ADMIN_ALLOW_LINES__
+            deny all;
+
+            proxy_pass http://backend_upstream/api/v1/admin/;
+            include /etc/nginx/snippets/proxy-headers.conf;
+        }
+    }
+}

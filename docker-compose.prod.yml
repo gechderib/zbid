@@ -1,0 +1,74 @@
+# Production overlay. Use with: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Removes host port publishing for internal services, builds the non-dev images, and
+# renders the Nginx config from the production template (docs/deployment.md).
+#
+# Nginx is the ONLY service that may publish ports to the host's public interface — every
+# other service communicates exclusively over the internal Docker network
+# (docs/security.md §4 Layer 4: "Public users must never be able to bypass the network
+# restriction by directly accessing the backend port").
+
+services:
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes: !reset []
+
+  postgres:
+    ports: !reset []
+    restart: always
+
+  redis:
+    ports: !reset []
+    restart: always
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports: !reset []
+    restart: always
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+
+  celery_worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes: !reset []
+
+  celery_beat:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes: !reset []
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports: !reset []
+    restart: always
+    volumes: !reset []
+
+  nginx:
+    restart: always
+    volumes:
+      - ./infrastructure/nginx/rendered/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infrastructure/nginx/snippets:/etc/nginx/snippets:ro
+      - /etc/zbid/tls:/etc/nginx/tls:ro
+    ports:
+      - "80:80"
+      - "443:443"
