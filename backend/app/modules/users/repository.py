@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -70,3 +70,52 @@ async def get_role_by_name(session: AsyncSession, name: str) -> Role | None:
 
 def user_role_names(user: User) -> list[str]:
     return [ur.role.name for ur in user.roles]
+
+
+async def list_users(
+    session: AsyncSession,
+    *,
+    search: str | None,
+    status: str | None,
+    limit: int,
+    offset: int,
+) -> tuple[list[User], int]:
+    filters = []
+    if search:
+        filters.append(or_(User.email.ilike(f"%{search}%"), User.phone.ilike(f"%{search}%")))
+    if status:
+        filters.append(User.status == status)
+
+    count_stmt = select(func.count()).select_from(User)
+    for f in filters:
+        count_stmt = count_stmt.where(f)
+    total = (await session.execute(count_stmt)).scalar_one()
+
+    stmt = (
+        select(User)
+        .options(selectinload(User.roles).selectinload(UserRole.role))
+        .order_by(User.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    for f in filters:
+        stmt = stmt.where(f)
+    users = list((await session.execute(stmt)).scalars().all())
+    return users, total
+
+
+async def add_user_role(session: AsyncSession, user: User, role: Role) -> bool:
+    """Returns False (no-op) if the user already has this role — granting the same role twice
+    would otherwise violate `uq_user_roles_user_role`."""
+    if any(ur.role_id == role.id for ur in user.roles):
+        return False
+    session.add(UserRole(user_id=user.id, role_id=role.id))
+    return True
+
+
+async def remove_user_role(session: AsyncSession, user: User, role_name: str) -> bool:
+    existing = next((ur for ur in user.roles if ur.role.name == role_name), None)
+    if existing is None:
+        return False
+    await session.delete(existing)
+    return True

@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
+import pyotp
 from sqlalchemy import select
 
 from app.db.session import AsyncSessionLocal
@@ -52,6 +53,23 @@ async def register_and_login(client, *, role: str | None = None) -> tuple[str, u
     login_resp = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert login_resp.status_code == 200, login_resp.text
     return login_resp.json()["access_token"], user_id
+
+
+async def register_and_login_with_mfa(client, *, role: str) -> tuple[str, uuid.UUID]:
+    """For a role in MFA_REQUIRED_ROLES (ADMIN/SUPER_ADMIN/FINANCE_MANAGER) — plain
+    `register_and_login` returns a token with `mfa_verified=False`, which `require_permission`
+    rejects outright for these roles. Walks the real enroll -> enable flow so the token this
+    returns actually passes it, the same way a real admin account would."""
+    token, user_id = await register_and_login(client, role=role)
+    enroll_resp = await client.post("/api/v1/auth/mfa/enroll", headers=auth_header(token))
+    assert enroll_resp.status_code == 200, enroll_resp.text
+    secret = enroll_resp.json()["secret"]
+    code = pyotp.TOTP(secret).now()
+    enable_resp = await client.post(
+        "/api/v1/auth/mfa/enable", json={"code": code}, headers=auth_header(token)
+    )
+    assert enable_resp.status_code == 200, enable_resp.text
+    return enable_resp.json()["access_token"], user_id
 
 
 def auth_header(token: str) -> dict[str, str]:

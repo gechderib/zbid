@@ -3,6 +3,8 @@ import { apiClient } from "@/lib/apiClient";
 import type {
   AdminAuctionDetail,
   AdminAuctionListResponse,
+  AdminUser,
+  AdminUserListResponse,
   AuctionCreateInput,
 } from "./types";
 
@@ -43,4 +45,34 @@ export async function rescheduleAuction(
   data: { opens_at: string; closes_at: string },
 ): Promise<void> {
   await apiClient.post(`/admin/auctions/${id}/reschedule`, data);
+}
+
+export async function listAdminUsers(params: {
+  status?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AdminUserListResponse> {
+  const res = await apiClient.get<AdminUserListResponse>("/admin/users", { params });
+  return res.data;
+}
+
+export async function suspendUser(id: string): Promise<AdminUser> {
+  const res = await apiClient.post<AdminUser>(`/admin/users/${id}/suspend`);
+  return res.data;
+}
+
+export async function reactivateUser(id: string): Promise<AdminUser> {
+  const res = await apiClient.post<AdminUser>(`/admin/users/${id}/reactivate`);
+  return res.data;
+}
+
+export async function assignRole(id: string, role: string): Promise<AdminUser> {
+  const res = await apiClient.post<AdminUser>(`/admin/users/${id}/roles`, { role });
+  return res.data;
+}
+
+export async function removeRole(id: string, role: string): Promise<AdminUser> {
+  const res = await apiClient.delete<AdminUser>(`/admin/users/${id}/roles/${role}`);
+  return res.data;
 }

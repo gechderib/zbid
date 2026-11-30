@@ -9,12 +9,17 @@ import { logout as logoutRequest } from "@/features/auth/api";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useTelegram } from "@/features/telegram/TelegramProvider";
 import { setAccessToken } from "@/lib/apiClient";
+import { hasAdminAccess } from "@/lib/roles";
 import { useAuthStore } from "@/stores/authStore";
 
-const NAV_LINKS = [
+const PUBLIC_NAV_LINKS = [
   { to: "/", label: "Home", end: true },
   { to: "/draws", label: "Draws" },
+];
+
+const ACCOUNT_NAV_LINKS = [
   { to: "/me/bids", label: "My Bids" },
+  { to: "/me/payments", label: "My Payments" },
 ];
 
 export function MainLayout() {
@@ -47,7 +52,7 @@ export function MainLayout() {
                 <Logo />
               </Link>
               <nav className="hidden items-center gap-1 sm:flex">
-                {NAV_LINKS.map((link) => (
+                {[...PUBLIC_NAV_LINKS, ...(user ? ACCOUNT_NAV_LINKS : [])].map((link) => (
                   <NavLink
                     key={link.to}
                     to={link.to}
@@ -93,6 +98,15 @@ export function MainLayout() {
                         >
                           My Payments
                         </Link>
+                        {hasAdminAccess(user.roles) && (
+                          <Link
+                            to="/admin/auctions"
+                            className="block px-3 py-2 text-sm font-medium text-brand-700 hover:bg-cream-100"
+                            onClick={() => setMenuOpen(false)}
+                          >
+                            Admin dashboard
+                          </Link>
+                        )}
                         <div className="my-1 border-t border-cream-200" />
                         <button
                           type="button"

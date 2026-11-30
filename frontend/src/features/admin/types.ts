@@ -60,6 +60,31 @@ export interface AdminAuctionDetail {
   participants: AdminParticipant[];
 }
 
+export const ALL_ROLES = [
+  "CUSTOMER",
+  "SUPPORT",
+  "AUCTION_MANAGER",
+  "FINANCE_MANAGER",
+  "ADMIN",
+  "SUPER_ADMIN",
+] as const;
+
+export interface AdminUser {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  status: string;
+  mfa_enabled: boolean;
+  has_password: boolean;
+  roles: string[];
+  created_at: string;
+}
+
+export interface AdminUserListResponse {
+  items: AdminUser[];
+  total: number;
+}
+
 export interface AuctionCreateInput {
   title: string;
   description?: string;

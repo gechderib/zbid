@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  assignRole,
   cancelAuction,
   createAuction,
   getAdminAuctionDetail,
   listAdminAuctions,
+  listAdminUsers,
   postponeAuction,
   publishAuction,
+  reactivateUser,
+  removeRole,
   rescheduleAuction,
+  suspendUser,
 } from "./api";
 
 export function useAdminAuctions(params: { status?: string; search?: string; offset?: number }) {
@@ -66,5 +71,44 @@ export function useRescheduleAuction(id: string) {
       queryClient.invalidateQueries({ queryKey: ["admin-auctions"] });
       queryClient.invalidateQueries({ queryKey: ["admin-auction", id] });
     },
+  });
+}
+
+export function useAdminUsers(params: { status?: string; search?: string; offset?: number }) {
+  return useQuery({
+    queryKey: ["admin-users", params],
+    queryFn: () => listAdminUsers(params),
+  });
+}
+
+export function useSuspendUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: suspendUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+  });
+}
+
+export function useReactivateUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: reactivateUser,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+  });
+}
+
+export function useAssignRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, role }: { id: string; role: string }) => assignRole(id, role),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+  });
+}
+
+export function useRemoveRole() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, role }: { id: string; role: string }) => removeRole(id, role),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
   });
 }

@@ -15,6 +15,7 @@ from app.modules.payments.webhook_router import router as chapa_webhook_router
 from app.modules.telegram.router import auth_router as telegram_auth_router
 from app.modules.telegram.router import me_router as telegram_me_router
 from app.modules.telegram.webhook_router import router as telegram_webhook_router
+from app.modules.users.router import admin_router as users_admin_router
 from app.modules.users.router import router as users_me_router
 
 api_router = APIRouter(prefix="/api/v1")
@@ -30,5 +31,6 @@ api_router.include_router(payments_router)
 api_router.include_router(chapa_webhook_router)
 api_router.include_router(telegram_webhook_router)
 api_router.include_router(auctions_admin_router)
+api_router.include_router(users_admin_router)
 
-# Phase 7 will add: the rest of the admin dashboard (users, finance, reports), settings.
+# Phase 7 will add: the rest of the admin dashboard (finance, reports), settings.

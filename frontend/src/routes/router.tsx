@@ -4,6 +4,7 @@ import { AdminAuctionCreatePage } from "@/features/admin/pages/AdminAuctionCreat
 import { AdminAuctionDetailPage } from "@/features/admin/pages/AdminAuctionDetailPage";
 import { AdminAuctionsPage } from "@/features/admin/pages/AdminAuctionsPage";
 import { AdminDashboardPage } from "@/features/admin/pages/AdminDashboardPage";
+import { AdminUsersPage } from "@/features/admin/pages/AdminUsersPage";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { RegisterPage } from "@/features/auth/pages/RegisterPage";
 import { AuctionDetailPage } from "@/features/auctions/pages/AuctionDetailPage";
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
           { path: "auctions", element: <AdminAuctionsPage /> },
           { path: "auctions/new", element: <AdminAuctionCreatePage /> },
           { path: "auctions/:auctionId", element: <AdminAuctionDetailPage /> },
+          { path: "users", element: <AdminUsersPage /> },
         ],
       },
     ],
