@@ -37,15 +37,6 @@ export async function enableMfa(code: string): Promise<TokenResponse> {
   return res.data;
 }
 
-export async function refreshSession(): Promise<{ access_token: string }> {
-  const res = await apiClient.post(
-    "/auth/refresh",
-    null,
-    { headers: { "X-Requested-With": "XMLHttpRequest" } },
-  );
-  return res.data;
-}
-
 export async function logout(): Promise<void> {
   await apiClient.post("/auth/logout");
 }

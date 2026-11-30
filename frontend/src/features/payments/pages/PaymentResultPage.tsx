@@ -22,7 +22,7 @@ export function PaymentResultPage() {
     return (
       <div className="mx-auto max-w-sm text-center">
         <Spinner />
-        <p className="text-sm text-slate-500">Checking your payment…</p>
+        <p className="text-sm text-ink-500">Checking your payment…</p>
       </div>
     );
   }
@@ -39,34 +39,42 @@ export function PaymentResultPage() {
 
   return (
     <div className="mx-auto max-w-sm">
-      <Card>
-        <CardContent className="flex flex-col items-center gap-3 pt-6 text-center">
+      <Card className="animate-fade-in-up">
+        <CardContent className="flex flex-col items-center gap-3 pt-8 pb-8 text-center">
           {isPending && (
             <>
-              <Loader2 className="size-10 animate-spin text-brand-600" />
-              <p className="font-medium text-slate-900">Waiting for payment confirmation…</p>
-              <p className="text-sm text-slate-500">This usually takes a few seconds.</p>
+              <div className="flex size-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+                <Loader2 className="size-8 animate-spin" />
+              </div>
+              <p className="font-display font-semibold text-ink-900">
+                Waiting for payment confirmation…
+              </p>
+              <p className="text-sm text-ink-500">This usually takes a few seconds.</p>
             </>
           )}
           {payment.status === "SUCCESS" && (
             <>
-              <CheckCircle2 className="size-10 text-emerald-600" />
-              <p className="font-medium text-slate-900">Payment confirmed</p>
-              <p className="text-sm text-slate-500">You're in — good luck!</p>
+              <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-glow">
+                <CheckCircle2 className="size-8" />
+              </div>
+              <p className="font-display font-semibold text-ink-900">Payment confirmed</p>
+              <p className="text-sm text-ink-500">You're in — good luck!</p>
               <Button asChild className="mt-2">
-                <a href={`/auctions/${payment.purpose_ref_id}`}>View auction</a>
+                <a href={`/draws/${payment.purpose_ref_id}`}>View draw</a>
               </Button>
             </>
           )}
           {["FAILED", "CANCELLED", "EXPIRED"].includes(payment.status) && (
             <>
-              <XCircle className="size-10 text-red-600" />
-              <p className="font-medium text-slate-900">Payment not completed</p>
-              <p className="text-sm text-slate-500">
+              <div className="flex size-16 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+                <XCircle className="size-8" />
+              </div>
+              <p className="font-display font-semibold text-ink-900">Payment not completed</p>
+              <p className="text-sm text-ink-500">
                 Status: {payment.status.toLowerCase()}. You can try joining again.
               </p>
               <Button asChild variant="outline" className="mt-2">
-                <a href={`/auctions/${payment.purpose_ref_id}`}>Back to auction</a>
+                <a href={`/draws/${payment.purpose_ref_id}`}>Back to draw</a>
               </Button>
             </>
           )}

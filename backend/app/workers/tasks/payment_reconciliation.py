@@ -8,15 +8,20 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
+from app.domain.money import quantize
 from app.domain.payment_verification import decide
 from app.integrations.chapa.client import ChapaApiError, ChapaClient, from_chapa_minor_units
-from app.modules.auctions.models import AuctionParticipant
+from app.modules.auctions.models import Auction, AuctionParticipant, AuctionRuleSnapshot
+from app.modules.bidding.models import Bid, BidHistory
+from app.modules.bidding.service import _validate_amount
 from app.modules.payments.models import FinancialLedgerEntry, Payment, PaymentEvent
 from app.workers.celery_app import celery_app
 from app.workers.db import worker_session
@@ -83,14 +88,77 @@ def reconcile_pending_payments() -> int:
                     payment.completed_at = datetime.now(UTC)
 
             if outcome.grant_participation:
-                _grant_participation_sync(session, payment)
+                if payment.purpose == "BID_FEE":
+                    _grant_bid_fee_sync(session, payment)
+                elif payment.purpose == "PRIZE_CLAIM":
+                    _grant_claim_sync(session, payment)
 
     if reconciled:
         logger.info("reconciliation.completed", payments_updated=reconciled)
     return reconciled
 
 
-def _grant_participation_sync(session: Session, payment: Payment) -> None:
+def _place_bid_sync(session: Session, *, auction: Auction, user_id: uuid.UUID, amount: Decimal) -> None:
+    """Sync mirror of `modules/bidding/service.py::_place_bid` — this worker runs on the sync
+    session (app/workers/db.py) and can't await the async version, so the logic is duplicated
+    here deliberately. Keep the two in sync if the bid-placement rules ever change. Silently
+    skips (rather than raising) on any precondition failure — the payment is confirmed either
+    way, since the money has genuinely been collected; a skipped bid just means one less entry
+    for this batch, same as the async path's per-amount try/except."""
+    if auction.status != "OPEN":
+        return
+    snapshot = session.execute(
+        select(AuctionRuleSnapshot).where(AuctionRuleSnapshot.auction_id == auction.id)
+    ).scalar_one_or_none()
+    if snapshot is None:
+        return
+
+    participant = session.execute(
+        select(AuctionParticipant)
+        .where(AuctionParticipant.auction_id == auction.id, AuctionParticipant.user_id == user_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if participant is None or participant.status != "ELIGIBLE":
+        return
+
+    try:
+        normalized_amount = _validate_amount(amount, snapshot)
+    except Exception:
+        return
+
+    active_bids = session.execute(
+        select(Bid).where(Bid.participant_id == participant.id, Bid.status == "ACTIVE")
+    ).scalars().all()
+
+    previous_amount = None
+    history_action = "CREATED"
+    if not snapshot.allow_multiple_bids:
+        if active_bids:
+            if not snapshot.allow_bid_edit:
+                return
+            active_bids[0].status = "SUPERSEDED"
+            previous_amount = active_bids[0].amount
+            history_action = "EDITED"
+    elif len(active_bids) >= snapshot.max_bids_per_user:
+        return
+
+    new_bid = Bid(auction_id=auction.id, participant_id=participant.id, amount=normalized_amount)
+    session.add(new_bid)
+    try:
+        session.flush()
+    except IntegrityError:
+        return
+    session.add(
+        BidHistory(
+            bid_id=new_bid.id,
+            previous_amount=previous_amount,
+            new_amount=normalized_amount,
+            action=history_action,
+        )
+    )
+
+
+def _grant_bid_fee_sync(session: Session, payment: Payment) -> None:
     assert payment.purpose_ref_id is not None
     auction_id = uuid.UUID(payment.purpose_ref_id)
     participant = session.execute(
@@ -108,19 +176,47 @@ def _grant_participation_sync(session: Session, payment: Payment) -> None:
         )
         session.add(participant)
         session.flush()
-    elif participant.status != "ELIGIBLE":
-        participant.status = "ELIGIBLE"
+    else:
         participant.payment_id = payment.id
 
     session.add(
         FinancialLedgerEntry(
-            entry_type="PARTICIPATION_FEE_CREDIT",
+            entry_type="BID_FEE_CREDIT",
             amount=payment.amount,
             currency=payment.currency,
             user_id=payment.user_id,
             payment_id=payment.id,
             reference_type="auction_participants",
             reference_id=str(participant.id),
+        )
+    )
+
+    pending_amounts = payment.pending_bid_amounts or []
+    payment.pending_bid_amounts = None
+    auction = session.execute(
+        select(Auction).where(Auction.id == auction_id)
+    ).scalar_one_or_none()
+    if auction is not None:
+        snapshot = session.execute(
+            select(AuctionRuleSnapshot).where(AuctionRuleSnapshot.auction_id == auction_id)
+        ).scalar_one_or_none()
+        for raw_amount in pending_amounts:
+            amount = Decimal(raw_amount)
+            if snapshot is not None:
+                amount = quantize(amount, snapshot.bid_precision)
+            _place_bid_sync(session, auction=auction, user_id=payment.user_id, amount=amount)
+
+
+def _grant_claim_sync(session: Session, payment: Payment) -> None:
+    session.add(
+        FinancialLedgerEntry(
+            entry_type="PRIZE_CLAIM_PAYMENT_CREDIT",
+            amount=payment.amount,
+            currency=payment.currency,
+            user_id=payment.user_id,
+            payment_id=payment.id,
+            reference_type="auctions",
+            reference_id=payment.purpose_ref_id,
         )
     )
 

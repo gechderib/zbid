@@ -21,6 +21,11 @@ def _unique_email() -> str:
     return f"test-{uuid.uuid4().hex[:12]}@example.com"
 
 
+def _unique_phone() -> str:
+    # 251 + 9 (mobile range) + 8 more digits — the only format the API now accepts.
+    return f"2519{uuid.uuid4().int % 10**8:08d}"
+
+
 async def _assign_role(user_id: uuid.UUID, role_name: str) -> None:
     async with AsyncSessionLocal() as session:
         role = (
@@ -37,7 +42,7 @@ def _decode(token: str) -> dict:
 
 async def test_register_login_me_refresh_logout(client):
     email = _unique_email()
-    password = "correct-horse-battery-staple"
+    password = "pin123"
 
     register_resp = await client.post(
         "/api/v1/auth/register",
@@ -83,9 +88,36 @@ async def test_register_login_me_refresh_logout(client):
     assert reuse_resp.status_code in (401, 403)
 
 
+async def test_register_and_login_with_phone_only(client):
+    """onebid.et-style minimal signup: phone + password, no email at all — exercises the
+    phone lookup path specifically, which (unlike email) didn't used to eager-load roles and
+    crashed the first time `user.roles` was touched after login."""
+    phone = _unique_phone()
+    password = "pin123"
+
+    register_resp = await client.post(
+        "/api/v1/auth/register", json={"phone": phone, "password": password}
+    )
+    assert register_resp.status_code == 201, register_resp.text
+    assert register_resp.json()["phone"] == phone
+    assert register_resp.json()["email"] is None
+
+    login_resp = await client.post(
+        "/api/v1/auth/login", json={"phone": phone, "password": password}
+    )
+    assert login_resp.status_code == 200, login_resp.text
+    assert login_resp.json()["user"]["roles"] == ["CUSTOMER"]
+
+    me_resp = await client.get(
+        "/api/v1/me", headers={"Authorization": f"Bearer {login_resp.json()['access_token']}"}
+    )
+    assert me_resp.status_code == 200
+    assert me_resp.json()["phone"] == phone
+
+
 async def test_login_rejects_wrong_password(client):
     email = _unique_email()
-    password = "correct-horse-battery-staple"
+    password = "pin123"
     await client.post(
         "/api/v1/auth/register", json={"email": email, "password": password}
     )
@@ -98,7 +130,7 @@ async def test_login_rejects_wrong_password(client):
 
 async def test_duplicate_registration_rejected(client):
     email = _unique_email()
-    payload = {"email": email, "password": "correct-horse-battery-staple"}
+    payload = {"email": email, "password": "pin123"}
     first = await client.post("/api/v1/auth/register", json=payload)
     assert first.status_code == 201
 
@@ -108,7 +140,7 @@ async def test_duplicate_registration_rejected(client):
 
 async def test_mfa_bootstrap_enroll_enable_and_subsequent_login_challenge(client):
     email = _unique_email()
-    password = "correct-horse-battery-staple"
+    password = "pin123"
 
     register_resp = await client.post(
         "/api/v1/auth/register", json={"email": email, "password": password}

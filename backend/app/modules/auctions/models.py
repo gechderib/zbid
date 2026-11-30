@@ -128,8 +128,12 @@ class AuctionParticipant(Base, UUIDPrimaryKeyMixin):
     payment_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("payments.id"), nullable=True
     )
+    # Always "ELIGIBLE" — a participant row is only ever created once a bid-fee payment has
+    # actually succeeded (modules/payments/service.py `_grant_bid_fee`), so there is no more
+    # "PENDING_PAYMENT" state to represent: every bid, including the first, is paid for before
+    # it exists.
     status: Mapped[str] = mapped_column(
-        String(20), default="PENDING_PAYMENT", nullable=False
+        String(20), default="ELIGIBLE", nullable=False
     )
     joined_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 

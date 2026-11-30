@@ -1,9 +1,11 @@
-"""Bid submission — docs/auction-rules.md §4.
+"""Bid placement — docs/auction-rules.md §4.
 
 Every precondition is checked inside one service method, inside one DB transaction, in the
-documented order. The single-active-bid invariant's real enforcement is the partial unique
-index on `bids` (docs/database.md) — the check here exists only to return a clean 409
-instead of surfacing a raw constraint violation as a 500.
+documented order. There is no public "submit a bid" entrypoint any more: every bid costs its
+own service fee (docs/payment-flow.md §7), so `_place_bid` is only ever called from the
+payment-confirmation path once that fee has actually been collected. The active-bid-count
+invariant's real enforcement is the `SELECT ... FOR UPDATE` lock on the participant row taken
+before it (not a DB unique index, which can only express "at most one").
 """
 
 from __future__ import annotations
@@ -21,28 +23,40 @@ from app.modules.auctions import repository as auctions_repo
 from app.modules.auctions.models import Auction, AuctionRuleSnapshot
 from app.modules.bidding import repository as bidding_repo
 from app.modules.bidding.models import Bid, BidHistory
-from app.modules.bidding.schemas import BidRead
+
+
+def _decimal_places(value: Decimal) -> int:
+    """Counts the decimal digits *as submitted* — unlike quantize-and-compare, this tells
+    "4" (0 places) apart from "4.00" (2 places) even though they're numerically equal, which
+    is what lets `_validate_amount` reject anything with MORE than the allowed decimal places."""
+    exponent = value.as_tuple().exponent
+    return -exponent if isinstance(exponent, int) and exponent < 0 else 0
 
 
 def _validate_amount(amount: Decimal, snapshot: AuctionRuleSnapshot) -> Decimal:
     try:
-        normalized = quantize(amount, snapshot.bid_precision)
-    except InvalidOperation as exc:
+        places = _decimal_places(amount)
+    except (InvalidOperation, ValueError) as exc:
         raise ValidationAppError("Invalid bid amount") from exc
 
-    if normalized != amount:
+    # At most N decimal places — "4", "4.5" and "4.56" are all valid bids when precision is 2;
+    # only something with MORE than N places (e.g. "4.567") is rejected. This is the
+    # server-side backstop for any API caller, consistent with "never rely on frontend
+    # validation," even though the frontend already caps what a user can type.
+    if places > snapshot.bid_precision:
         raise ValidationAppError(
-            f"Bid amount must have at most {snapshot.bid_precision} decimal places"
+            f"Bid amount must have at most {snapshot.bid_precision} decimal place(s), "
+            f"e.g. {quantize(snapshot.min_bid, snapshot.bid_precision)}"
         )
-    if not (snapshot.min_bid <= normalized <= snapshot.max_bid):
+    if not (snapshot.min_bid <= amount <= snapshot.max_bid):
         raise ValidationAppError(
             f"Bid must be between {snapshot.min_bid} and {snapshot.max_bid}"
         )
-    if not is_multiple_of_increment(normalized, snapshot.min_bid, snapshot.bid_increment):
+    if not is_multiple_of_increment(amount, snapshot.min_bid, snapshot.bid_increment):
         raise ValidationAppError(
             f"Bid must be a multiple of {snapshot.bid_increment} starting from {snapshot.min_bid}"
         )
-    return normalized
+    return amount
 
 
 async def _maybe_auto_extend(session: AsyncSession, auction: Auction, snapshot: AuctionRuleSnapshot) -> None:
@@ -54,9 +68,15 @@ async def _maybe_auto_extend(session: AsyncSession, auction: Auction, snapshot: 
         auction.closes_at = auction.closes_at + timedelta(seconds=snapshot.auto_extend_seconds)
 
 
-async def submit_bid(
+async def _place_bid(
     session: AsyncSession, *, auction_id: uuid.UUID, user_id: uuid.UUID, amount: Decimal
-) -> BidRead:
+) -> None:
+    """Places one bid, without committing — every bid is paid for before it exists (every
+    submission costs its own service fee, docs/payment-flow.md §7), so the only caller is the
+    payment-confirmation path (`modules/payments/service.py::_grant_bid_fee`), already
+    mid-transaction; this lets it fold the bid into its own commit instead of nesting one.
+    Every raise below happens before any flush, so a caller catching one of these never has to
+    worry about an aborted sub-transaction — there's nothing uncommitted left to clean up."""
     auction = await auctions_repo.get_by_id(session, auction_id)
     if auction is None:
         raise NotFoundError("Auction not found")
@@ -67,7 +87,10 @@ async def submit_bid(
     if snapshot is None:
         raise ConflictError("This auction has no active rule configuration")
 
-    participant = await auctions_repo.get_participant(session, auction_id, user_id)
+    # Locked for the rest of this transaction — this (not a DB unique index, which can't
+    # express "at most N active bids") is what makes the active-bid-count check below race-free
+    # against a second concurrent submission from the same participant (docs/auction-rules.md §4).
+    participant = await auctions_repo.get_participant_for_update(session, auction_id, user_id)
     if participant is None or participant.status != "ELIGIBLE":
         raise ForbiddenError(
             "You must join this auction and complete any required payment before bidding"
@@ -99,9 +122,10 @@ async def submit_bid(
     try:
         await session.flush()
     except IntegrityError as exc:
-        # Partial unique index caught a race the above check missed — translate to a clean
-        # 409 rather than letting a raw constraint violation become a 500.
-        raise ConflictError("You already have an active bid on this auction") from exc
+        # The participant-row lock above is what actually prevents the active-bid-count race
+        # now; this is just a defensive backstop against any other constraint violation, so it
+        # never surfaces as a raw 500.
+        raise ConflictError("Couldn't submit this bid — please try again") from exc
 
     session.add(
         BidHistory(
@@ -114,6 +138,4 @@ async def submit_bid(
 
     await _maybe_auto_extend(session, auction, snapshot)
 
-    await session.commit()
-    await session.refresh(new_bid)
-    return BidRead.model_validate(new_bid)
+    await session.flush()

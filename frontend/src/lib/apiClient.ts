@@ -25,11 +25,40 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
-let refreshPromise: Promise<void> | null = null;
+let refreshPromise: Promise<string> | null = null;
 let onSessionExpired: (() => void) | null = null;
 
 export function setSessionExpiredHandler(handler: (() => void) | null): void {
   onSessionExpired = handler;
+}
+
+/**
+ * The one place that actually calls POST /auth/refresh — shared by the 401-retry interceptor
+ * below and AuthProvider's startup bootstrap, so no matter how many places want a fresh
+ * access token at once, only a single request is ever in flight. This isn't just an
+ * optimization: refresh tokens are rotate-on-use with reuse detection (docs/security.md §1),
+ * so two concurrent calls racing on the same cookie would make the second one look like reuse
+ * of an already-rotated token and revoke the whole session — exactly what happened when
+ * AuthProvider's effect ran twice under StrictMode on a fresh page load (e.g. returning from
+ * Chapa's checkout), each firing its own undeduplicated refresh call.
+ */
+export function refreshAccessToken(): Promise<string> {
+  refreshPromise ??= apiClient
+    .post("/auth/refresh", null, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+    .then((res) => {
+      const token = res.data.access_token as string;
+      setAccessToken(token);
+      return token;
+    })
+    .catch((refreshError) => {
+      setAccessToken(null);
+      onSessionExpired?.();
+      throw refreshError;
+    })
+    .finally(() => {
+      refreshPromise = null;
+    });
+  return refreshPromise;
 }
 
 apiClient.interceptors.response.use(
@@ -40,19 +69,7 @@ apiClient.interceptors.response.use(
 
     if (error.response?.status === 401 && !original._retried && !isRefreshCall) {
       original._retried = true;
-      refreshPromise ??= apiClient
-        .post("/auth/refresh", null, { headers: { "X-Requested-With": "XMLHttpRequest" } })
-        .then((res) => setAccessToken(res.data.access_token))
-        .catch((refreshError) => {
-          setAccessToken(null);
-          onSessionExpired?.();
-          throw refreshError;
-        })
-        .finally(() => {
-          refreshPromise = null;
-        });
-
-      await refreshPromise;
+      await refreshAccessToken();
       return apiClient(original);
     }
     return Promise.reject(error);

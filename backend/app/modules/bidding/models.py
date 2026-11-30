@@ -1,8 +1,9 @@
 """Bids and their immutable revision history — docs/database.md.
 
-The partial unique index below is the actual enforcement of "one active bid per participant"
-when `allow_multiple_bids = false` — it makes the race condition in docs/auction-rules.md §4
-impossible at the database level, not just unlikely at the application level.
+The active-bid-count race (docs/auction-rules.md §4) is guarded by a `SELECT ... FOR UPDATE`
+lock on the participant row (`bidding/service.py::_place_bid`), not a DB unique index — a
+unique index can express "at most one", which is wrong once `allow_multiple_bids = true`
+allows several simultaneously-active bids per participant, up to `max_bids_per_user`.
 """
 
 from __future__ import annotations
@@ -34,14 +35,8 @@ class Bid(Base, UUIDPrimaryKeyMixin):
     submitted_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
 
 
-Index(
-    "uq_bids_one_active_per_participant",
-    Bid.auction_id,
-    Bid.participant_id,
-    unique=True,
-    postgresql_where=(Bid.status == "ACTIVE"),
-)
 Index("ix_bids_auction_id_amount", Bid.auction_id, Bid.amount)
+Index("ix_bids_participant_id_status", Bid.participant_id, Bid.status)
 
 
 class BidHistory(Base, UUIDPrimaryKeyMixin):

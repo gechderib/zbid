@@ -28,7 +28,11 @@ async def get_user_by_email(session: AsyncSession, email: str) -> User | None:
 
 
 async def get_user_by_phone(session: AsyncSession, phone: str) -> User | None:
-    stmt = select(User).where(User.phone == phone)
+    stmt = (
+        select(User)
+        .where(User.phone == phone)
+        .options(selectinload(User.roles).selectinload(UserRole.role))
+    )
     return (await session.execute(stmt)).scalar_one_or_none()
 
 

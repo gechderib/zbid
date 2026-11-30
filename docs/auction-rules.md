@@ -62,8 +62,9 @@ Preconditions, checked in this order inside one service method, inside one DB tr
 3. Caller has an `auction_participants` row with `status = 'ELIGIBLE'` for this auction
    (i.e. payment confirmed — see `payment-flow.md` §5 for exactly when this flips).
 4. Bid amount satisfies the rule snapshot: `min_bid <= amount <= max_bid`, a multiple of
-   `bid_increment` from `min_bid`, and rounded to exactly `bid_precision` decimal places —
-   validated server-side with `Decimal`, regardless of what the frontend already checked.
+   `bid_increment` from `min_bid`, and at most `bid_precision` decimal places (not exactly —
+   "4", "4.5" and "4.56" are all valid at precision 2) — validated server-side with
+   `Decimal`, regardless of what the frontend already checked.
 5. If `allow_multiple_bids = false`: no existing `ACTIVE` bid for this participant
    (the partial unique index in `database.md` is the actual enforcement; the service-level
    check exists only to return a clean 409 instead of a raw constraint-violation 500).

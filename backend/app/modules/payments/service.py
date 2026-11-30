@@ -11,14 +11,24 @@ from __future__ import annotations
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationAppError,
+)
+from app.domain.money import quantize
 from app.domain.payment_verification import decide
-from app.modules.auctions.models import Auction, AuctionParticipant
+from app.domain.phone import to_chapa_phone
+from app.modules.auctions import repository as auctions_repo
+from app.modules.auctions.models import Auction, AuctionParticipant, AuctionResult
+from app.modules.bidding.service import _place_bid
 from app.modules.payments import repository as payments_repo
 from app.modules.payments.models import FinancialLedgerEntry, Payment
 from app.modules.payments.provider import PaymentProvider
@@ -32,57 +42,77 @@ def _generate_internal_reference() -> str:
     return f"zbid_{secrets.token_urlsafe(24)}"
 
 
-async def initiate_participation_payment(
+async def initiate_bid_fee_payment(
     session: AsyncSession,
     *,
     user: User,
     auction: Auction,
+    amounts: list[Decimal],
     provider: PaymentProvider,
     settings: Settings,
 ) -> Payment:
-    """Creates (or returns the existing open) payment for one user joining one auction.
-
-    Re-validates the amount from the auction itself — never a client-supplied value
-    (docs/payment-flow.md §4 step 2).
+    """Every bid costs its own service fee, so this always charges
+    `auction.participation_fee * len(amounts)` — there is no free bid and no separate one-time
+    "join" fee. The bids themselves are only created once this payment is confirmed
+    (`_grant_bid_fee`, below) — never at request time.
     """
     existing_stmt = select(Payment).where(
         Payment.user_id == user.id,
-        Payment.purpose == "AUCTION_PARTICIPATION",
+        Payment.purpose == "BID_FEE",
         Payment.purpose_ref_id == str(auction.id),
         Payment.status.in_(["CREATED", "PENDING", "PROCESSING"]),
     )
     existing = (await session.execute(existing_stmt)).scalar_one_or_none()
     if existing is not None:
-        return existing
+        if existing.checkout_url:
+            # A real, still-payable checkout from an earlier attempt (e.g. the user's own
+            # retry, or a response that never made it back to the client) — resume it rather
+            # than block, and never charge twice for one logical attempt.
+            return existing
+        # `checkout_url` was never set, which only happens when the provider call itself
+        # never completed (e.g. Chapa rejected the request, or the connection dropped before
+        # it returned) — this attempt is already dead and must not block a fresh one.
+        existing.status = "FAILED"
+        existing.completed_at = datetime.now(UTC)
+        await payments_repo.record_payment_event(
+            session,
+            payment_id=existing.id,
+            event_type="STATE_CHANGED",
+            raw_payload={"to_status": "FAILED", "reason": "superseded_by_retry"},
+        )
 
+    total_amount = auction.participation_fee * len(amounts)
     internal_reference = _generate_internal_reference()
     payment = await payments_repo.create_payment(
         session,
         user_id=user.id,
-        purpose="AUCTION_PARTICIPATION",
+        purpose="BID_FEE",
         purpose_ref_id=str(auction.id),
-        amount=auction.participation_fee,
+        amount=total_amount,
         currency=auction.currency,
         internal_reference=internal_reference,
         expires_at=datetime.now(UTC) + timedelta(minutes=_PAYMENT_EXPIRY_MINUTES),
     )
+    payment.pending_bid_amounts = [str(a) for a in amounts]
     await payments_repo.record_payment_event(
         session, payment_id=payment.id, event_type="INITIALIZED", raw_payload={}
     )
 
     try:
         result = await provider.initialize(
-            amount=auction.participation_fee,
+            amount=total_amount,
             currency=auction.currency,
             merchant_reference=internal_reference,
             customer_email=user.email,
-            customer_phone=user.phone,
+            customer_phone=to_chapa_phone(user.phone) if user.phone else None,
             callback_url=f"{settings.api_base_url}/webhooks/chapa",
             return_url=f"{settings.app_url}/payments/{internal_reference}/result",
             title=auction.title,
-            description=f"Participation fee for {auction.title}",
+            description=f"Service fee for {len(amounts)} bid(s) on {auction.title}",
         )
     except Exception as exc:
+        payment.status = "FAILED"
+        payment.completed_at = datetime.now(UTC)
         await payments_repo.record_payment_event(
             session,
             payment_id=payment.id,
@@ -105,8 +135,8 @@ async def initiate_participation_payment(
     return payment
 
 
-async def _grant_participation(session: AsyncSession, payment: Payment) -> None:
-    assert payment.purpose == "AUCTION_PARTICIPATION" and payment.purpose_ref_id is not None
+async def _grant_bid_fee(session: AsyncSession, payment: Payment) -> None:
+    assert payment.purpose == "BID_FEE" and payment.purpose_ref_id is not None
     auction_id = uuid.UUID(payment.purpose_ref_id)
 
     participant_stmt = (
@@ -124,19 +154,122 @@ async def _grant_participation(session: AsyncSession, payment: Payment) -> None:
         )
         session.add(participant)
         await session.flush()
-    elif participant.status != "ELIGIBLE":
-        participant.status = "ELIGIBLE"
+    else:
         participant.payment_id = payment.id
 
     session.add(
         FinancialLedgerEntry(
-            entry_type="PARTICIPATION_FEE_CREDIT",
+            entry_type="BID_FEE_CREDIT",
             amount=payment.amount,
             currency=payment.currency,
             user_id=payment.user_id,
             payment_id=payment.id,
             reference_type="auction_participants",
             reference_id=str(participant.id),
+            created_at=datetime.now(UTC),
+        )
+    )
+
+    # Places each bid this payment covered. `_place_bid` raises before ever flushing, so one
+    # amount failing (e.g. the auction closed, or a concurrent batch already filled the
+    # max-bids-per-user cap) can't leave this transaction aborted or block the others — the
+    # payment is still confirmed either way, since the money has genuinely been collected.
+    pending_amounts = payment.pending_bid_amounts or []
+    payment.pending_bid_amounts = None
+    auction = await auctions_repo.get_by_id(session, auction_id)
+    for raw_amount in pending_amounts:
+        amount = Decimal(raw_amount)
+        try:
+            if auction is not None and auction.rule_snapshot is not None:
+                # The column is Numeric(14, 4) regardless of this auction's own precision, so
+                # the value that round-tripped through storage always comes back zero-padded
+                # to 4 places — re-quantize to what the user actually typed before re-validating
+                # it, or `_validate_amount`'s at-most-N-places check would reject its own value.
+                amount = quantize(amount, auction.rule_snapshot.bid_precision)
+            await _place_bid(
+                session, auction_id=auction_id, user_id=payment.user_id, amount=amount
+            )
+        except (ConflictError, ForbiddenError, ValidationAppError, NotFoundError):
+            continue
+
+
+async def initiate_claim_payment(
+    session: AsyncSession,
+    *,
+    user: User,
+    auction: Auction,
+    result: AuctionResult,
+    provider: PaymentProvider,
+    settings: Settings,
+) -> Payment:
+    """The winner's post-settlement payment for their own winning bid amount
+    (docs/payment-flow.md §8) — created (unpaid, no checkout yet) by settlement itself
+    (`workers/tasks/auction_lifecycle.py::settle_auction`); this only ever generates/refreshes
+    the actual Chapa checkout for it, lazily, since the claim window can be days long and a
+    Chapa session shouldn't sit around unused anywhere near that."""
+    stmt = select(Payment).where(
+        Payment.user_id == user.id,
+        Payment.purpose == "PRIZE_CLAIM",
+        Payment.purpose_ref_id == str(auction.id),
+    )
+    payment = (await session.execute(stmt)).scalar_one_or_none()
+    if payment is None:
+        raise NotFoundError("There's no prize claim to pay for this draw")
+
+    if payment.status == "SUCCESS":
+        raise ConflictError("You've already claimed this prize")
+    if payment.status in TERMINAL_PAYMENT_STATUSES:
+        raise ConflictError("The claim window for this prize has passed")
+
+    if payment.checkout_url:
+        return payment
+
+    try:
+        init_result = await provider.initialize(
+            amount=payment.amount,
+            currency=payment.currency,
+            merchant_reference=payment.internal_reference,
+            customer_email=user.email,
+            customer_phone=to_chapa_phone(user.phone) if user.phone else None,
+            callback_url=f"{settings.api_base_url}/webhooks/chapa",
+            return_url=f"{settings.app_url}/payments/{payment.internal_reference}/result",
+            title=auction.title,
+            description=f"Winning bid payment to claim: {auction.title}",
+        )
+    except Exception as exc:
+        await payments_repo.record_payment_event(
+            session,
+            payment_id=payment.id,
+            event_type="INITIALIZE_FAILED",
+            raw_payload={"error": str(exc)},
+        )
+        await session.commit()
+        raise
+
+    payment.checkout_url = init_result.checkout_url
+    payment.provider_reference = init_result.provider_reference
+    payment.status = "PENDING"
+    await payments_repo.record_payment_event(
+        session,
+        payment_id=payment.id,
+        event_type="STATE_CHANGED",
+        raw_payload={"to_status": "PENDING"},
+    )
+    await session.commit()
+    return payment
+
+
+async def _grant_claim(session: AsyncSession, payment: Payment) -> None:
+    assert payment.purpose == "PRIZE_CLAIM"
+    session.add(
+        FinancialLedgerEntry(
+            entry_type="PRIZE_CLAIM_PAYMENT_CREDIT",
+            amount=payment.amount,
+            currency=payment.currency,
+            user_id=payment.user_id,
+            payment_id=payment.id,
+            reference_type="auctions",
+            reference_id=payment.purpose_ref_id,
             created_at=datetime.now(UTC),
         )
     )
@@ -203,7 +336,10 @@ async def verify_and_apply(
     if outcome.grant_participation:
         if result.provider_reference:
             payment.provider_reference = result.provider_reference
-        await _grant_participation(session, payment)
+        if payment.purpose == "BID_FEE":
+            await _grant_bid_fee(session, payment)
+        elif payment.purpose == "PRIZE_CLAIM":
+            await _grant_claim(session, payment)
 
     await session.commit()
     return payment

@@ -8,7 +8,7 @@ closes auctions.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -20,6 +20,7 @@ from app.domain.auction_settlement import (
     TieBreakingPolicy,
     settle,
 )
+from app.domain.money import quantize
 from app.modules.auctions.models import (
     Auction,
     AuctionParticipant,
@@ -28,6 +29,8 @@ from app.modules.auctions.models import (
 )
 from app.modules.bidding.models import Bid
 from app.modules.notifications.models import Notification
+from app.modules.payments.models import Payment
+from app.modules.payments.service import _generate_internal_reference
 from app.workers.celery_app import celery_app
 from app.workers.db import worker_session
 
@@ -151,6 +154,29 @@ def settle_auction(auction_id_str: str) -> None:
             )
         )
         auction.status = "COMPLETED"
+
+        # The winner's payment for their own winning bid amount — created unpaid, with no
+        # Chapa checkout yet (that's generated lazily, on demand, when they actually go to pay:
+        # `modules/payments/service.py::initiate_claim_payment`), since the claim window can be
+        # days long and a checkout session shouldn't sit around unused anywhere near that.
+        if winner_user_id is not None and outcome.winning_amount is not None:
+            session.add(
+                Payment(
+                    user_id=winner_user_id,
+                    purpose="PRIZE_CLAIM",
+                    purpose_ref_id=str(auction_id),
+                    # Chapa (and `payments.amount`'s own column scale) only support 2 decimal
+                    # places for an actual charge — a bid can carry up to 4 for the uniqueness
+                    # game mechanic itself (`bid_precision`), so round the real money owed
+                    # explicitly here rather than leaving it to the column's own truncation.
+                    amount=quantize(outcome.winning_amount, 2),
+                    currency=auction.currency,
+                    status="CREATED",
+                    internal_reference=_generate_internal_reference(),
+                    expires_at=settled_at
+                    + timedelta(hours=snapshot.winner_claim_deadline_hours),
+                )
+            )
 
         eligible_user_ids = session.execute(
             select(AuctionParticipant.user_id).where(

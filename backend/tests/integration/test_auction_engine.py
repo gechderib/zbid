@@ -1,89 +1,38 @@
-"""End-to-end auction lifecycle: create -> publish -> open -> join -> bid -> close ->
-settle -> results, exercised through the real HTTP API plus the Celery task functions called
-directly (bypassing the broker — see workers/tasks/auction_lifecycle.py)."""
+"""End-to-end auction lifecycle: create -> publish -> open -> pay-and-bid -> close -> settle
+-> results -> claim, exercised through the real HTTP API plus the Celery task functions
+called directly (bypassing the broker — see workers/tasks/auction_lifecycle.py).
+
+Every bid costs its own service fee (there is no free bid, and no separate "join" step), so
+almost every test here pays for its bids via the shared `fake_provider` fixture + the
+`pay_for_bids` helper (tests/integration/helpers.py) rather than a direct bid endpoint.
+"""
 
 from __future__ import annotations
 
-import uuid
-from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import select
-
-from app.db.session import AsyncSessionLocal
-from app.modules.users.models import Role, UserRole
 from app.workers.tasks.auction_lifecycle import (
     close_due_auctions,
     open_due_auctions,
     settle_auction,
 )
 
-
-def _unique_email() -> str:
-    return f"test-{uuid.uuid4().hex[:12]}@example.com"
-
-
-async def _assign_role(user_id: uuid.UUID, role_name: str) -> None:
-    async with AsyncSessionLocal() as session:
-        role = (await session.execute(select(Role).where(Role.name == role_name))).scalar_one()
-        session.add(UserRole(user_id=user_id, role_id=role.id))
-        await session.commit()
+from .helpers import (
+    auction_payload,
+    auth_header,
+    create_and_publish_auction,
+    deliver_webhook,
+    pay_for_bids,
+    register_and_login,
+)
 
 
-async def _register_and_login(client, *, role: str | None = None) -> tuple[str, uuid.UUID]:
-    email = _unique_email()
-    password = "correct-horse-battery-staple"
-    register_resp = await client.post(
-        "/api/v1/auth/register", json={"email": email, "password": password}
-    )
-    assert register_resp.status_code == 201, register_resp.text
-    user_id = uuid.UUID(register_resp.json()["id"])
-    if role:
-        await _assign_role(user_id, role)
+async def test_full_lowest_unique_bid_auction_lifecycle(client, fake_provider):
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
 
-    login_resp = await client.post("/api/v1/auth/login", json={"email": email, "password": password})
-    assert login_resp.status_code == 200, login_resp.text
-    return login_resp.json()["access_token"], user_id
+    auction_id = await create_and_publish_auction(client, admin_token)
 
-
-def _auth(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
-
-
-async def _create_auction_payload(*, fee: str = "0", min_bid="1.00", max_bid="100.00") -> dict:
-    now = datetime.now(UTC)
-    return {
-        "title": f"Test Prize {uuid.uuid4().hex[:6]}",
-        "participation_fee": fee,
-        "currency": "ETB",
-        "opens_at": (now - timedelta(minutes=10)).isoformat(),
-        "closes_at": (now - timedelta(minutes=5)).isoformat(),
-        "min_bid": min_bid,
-        "max_bid": max_bid,
-        "bid_increment": "1.00",
-        "bid_precision": 2,
-        "no_winner_policy": "LOWEST_OVERALL_BID",
-        "tie_breaking_policy": "EARLIEST_SUBMISSION",
-    }
-
-
-async def test_full_lowest_unique_bid_auction_lifecycle(client):
-    admin_token, _ = await _register_and_login(client, role="AUCTION_MANAGER")
-
-    create_resp = await client.post(
-        "/api/v1/admin/auctions",
-        json=await _create_auction_payload(),
-        headers=_auth(admin_token),
-    )
-    assert create_resp.status_code == 201, create_resp.text
-    auction_id = create_resp.json()["id"]
-
-    publish_resp = await client.post(
-        f"/api/v1/admin/auctions/{auction_id}/publish", headers=_auth(admin_token)
-    )
-    assert publish_resp.status_code == 204
-
-    # Public listing must not show a DRAFT auction, but must show SCHEDULED ones.
+    # Public listing must show a SCHEDULED auction.
     listing = await client.get("/api/v1/auctions")
     assert any(a["id"] == auction_id for a in listing.json())
 
@@ -99,20 +48,8 @@ async def test_full_lowest_unique_bid_auction_lifecycle(client):
     winner_token = None
     loser_token = None
     for amount in amounts:
-        token, _user_id = await _register_and_login(client)
-        join_resp = await client.post(
-            f"/api/v1/auctions/{auction_id}/join", headers=_auth(token)
-        )
-        assert join_resp.status_code == 200, join_resp.text
-        assert join_resp.json()["status"] == "ELIGIBLE"  # free auction grants eligibility immediately
-        assert join_resp.json()["payment_required"] is False
-
-        bid_resp = await client.post(
-            f"/api/v1/auctions/{auction_id}/bids",
-            json={"amount": amount},
-            headers=_auth(token),
-        )
-        assert bid_resp.status_code == 201, bid_resp.text
+        token, _user_id = await register_and_login(client)
+        await pay_for_bids(client, token, auction_id, [amount], fake_provider)
         if amount == "15.00":
             winner_token = token
         else:
@@ -132,13 +69,15 @@ async def test_full_lowest_unique_bid_auction_lifecycle(client):
     assert results["total_bid_count"] == 3
 
     winner_view = await client.get(
-        f"/api/v1/auctions/{auction_id}/results", headers=_auth(winner_token)
+        f"/api/v1/auctions/{auction_id}/results", headers=auth_header(winner_token)
     )
     assert winner_view.json()["i_am_the_winner"] is True
+    assert winner_view.json()["claim_payment_status"] == "CREATED"
     loser_view = await client.get(
-        f"/api/v1/auctions/{auction_id}/results", headers=_auth(loser_token)
+        f"/api/v1/auctions/{auction_id}/results", headers=auth_header(loser_token)
     )
     assert loser_view.json()["i_am_the_winner"] is False
+    assert loser_view.json()["claim_payment_status"] is None
 
     # Settlement must be idempotent: calling it again must not change the result or crash.
     settle_auction(auction_id)
@@ -148,98 +87,181 @@ async def test_full_lowest_unique_bid_auction_lifecycle(client):
     final_detail = await client.get(f"/api/v1/auctions/{auction_id}")
     assert final_detail.json()["status"] == "COMPLETED"
 
-
-async def test_bid_validation_rejects_out_of_range_and_wrong_precision(client):
-    admin_token, _ = await _register_and_login(client, role="AUCTION_MANAGER")
-    create_resp = await client.post(
-        "/api/v1/admin/auctions",
-        json=await _create_auction_payload(min_bid="5.00", max_bid="50.00"),
-        headers=_auth(admin_token),
+    # The winner can now pay their own winning bid amount to claim the prize.
+    claim_resp = await client.post(
+        f"/api/v1/auctions/{auction_id}/claim", headers=auth_header(winner_token)
     )
-    auction_id = create_resp.json()["id"]
-    await client.post(f"/api/v1/admin/auctions/{auction_id}/publish", headers=_auth(admin_token))
+    assert claim_resp.status_code == 200, claim_resp.text
+    claim_body = claim_resp.json()
+    assert Decimal(claim_body["amount"]) == Decimal("15.00")
+    assert claim_body["checkout_url"]
+
+    # A non-winner can never claim.
+    denied = await client.post(
+        f"/api/v1/auctions/{auction_id}/claim", headers=auth_header(loser_token)
+    )
+    assert denied.status_code == 403
+
+
+async def test_bid_validation_rejects_out_of_range_and_wrong_precision(client, fake_provider):
+    """`bid_increment` is still enforced when an admin configures a coarser-than-default one
+    (here 1.00, so "5.50" isn't reachable from a min_bid of 5.00 but "6.00" is) — the
+    *default* increment used elsewhere in this file is 0.01, which never blocks a normal
+    2-decimal bid. Every invalid amount here must be rejected before any payment is attempted."""
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(
+        client, admin_token, min_bid="5.00", max_bid="50.00", bid_increment="1.00"
+    )
     open_due_auctions()
 
-    token, _ = await _register_and_login(client)
-    await client.post(f"/api/v1/auctions/{auction_id}/join", headers=_auth(token))
+    token, _ = await register_and_login(client)
 
     too_low = await client.post(
-        f"/api/v1/auctions/{auction_id}/bids", json={"amount": "1.00"}, headers=_auth(token)
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["1.00"]},
+        headers=auth_header(token),
     )
     assert too_low.status_code == 422
 
     too_many_decimals = await client.post(
-        f"/api/v1/auctions/{auction_id}/bids", json={"amount": "10.001"}, headers=_auth(token)
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["10.001"]},
+        headers=auth_header(token),
     )
     assert too_many_decimals.status_code == 422
 
     not_on_increment = await client.post(
-        f"/api/v1/auctions/{auction_id}/bids", json={"amount": "5.50"}, headers=_auth(token)
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["5.50"]},
+        headers=auth_header(token),
     )
     assert not_on_increment.status_code == 422
 
+    # None of the rejected amounts above ever reached payment initialization.
+    assert fake_provider.initialize_calls == []
+
     valid = await client.post(
-        f"/api/v1/auctions/{auction_id}/bids", json={"amount": "6.00"}, headers=_auth(token)
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["6.00"]},
+        headers=auth_header(token),
     )
-    assert valid.status_code == 201
+    assert valid.status_code == 200, valid.text
+    assert valid.json()["checkout_url"]
 
 
-async def test_duplicate_active_bid_rejected_when_edit_not_allowed(client):
-    admin_token, _ = await _register_and_login(client, role="AUCTION_MANAGER")
-    create_resp = await client.post(
-        "/api/v1/admin/auctions", json=await _create_auction_payload(), headers=_auth(admin_token)
-    )
-    auction_id = create_resp.json()["id"]
-    await client.post(f"/api/v1/admin/auctions/{auction_id}/publish", headers=_auth(admin_token))
+async def test_invalid_amount_never_creates_a_participant(client, fake_provider):
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(client, admin_token)
     open_due_auctions()
 
-    token, _ = await _register_and_login(client)
-    await client.post(f"/api/v1/auctions/{auction_id}/join", headers=_auth(token))
-
-    first = await client.post(
-        f"/api/v1/auctions/{auction_id}/bids", json={"amount": "10.00"}, headers=_auth(token)
+    token, _ = await register_and_login(client)
+    # Too many decimal places (precision allows at most 2).
+    resp = await client.post(
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["10.123"]},
+        headers=auth_header(token),
     )
-    assert first.status_code == 201
+    assert resp.status_code == 422
+
+    detail = await client.get(f"/api/v1/auctions/{auction_id}", headers=auth_header(token))
+    assert detail.json()["my_participation"]["is_participant"] is False
+    assert fake_provider.initialize_calls == []
+
+
+async def test_duplicate_active_bid_rejected_when_edit_not_allowed(client, fake_provider):
+    """Single-bid-per-person is no longer the default (see `test_multiple_bids_allowed_up_to_cap`
+    below), but an admin can still configure an auction this way, and that must still work."""
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(client, admin_token, allow_multiple_bids=False)
+    open_due_auctions()
+
+    token, _ = await register_and_login(client)
+    await pay_for_bids(client, token, auction_id, ["10.00"], fake_provider)
 
     second = await client.post(
-        f"/api/v1/auctions/{auction_id}/bids", json={"amount": "20.00"}, headers=_auth(token)
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["20.00"]},
+        headers=auth_header(token),
     )
     assert second.status_code == 409
 
 
-async def test_cannot_bid_without_joining(client):
-    admin_token, _ = await _register_and_login(client, role="AUCTION_MANAGER")
-    create_resp = await client.post(
-        "/api/v1/admin/auctions", json=await _create_auction_payload(), headers=_auth(admin_token)
-    )
-    auction_id = create_resp.json()["id"]
-    await client.post(f"/api/v1/admin/auctions/{auction_id}/publish", headers=_auth(admin_token))
+async def test_multiple_bids_allowed_up_to_cap(client, fake_provider):
+    """New default business rule: a person can place more than one bid on an auction, up to
+    an admin-configured cap (default 100) — not just a single, immutable bid — and each one
+    is charged its own service fee."""
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(client, admin_token, max_bids_per_user=2)
     open_due_auctions()
 
-    token, _ = await _register_and_login(client)
+    token, _ = await register_and_login(client)
+    await pay_for_bids(client, token, auction_id, ["10.00", "20.00"], fake_provider)
+
+    detail = await client.get(f"/api/v1/auctions/{auction_id}", headers=auth_header(token))
+    assert detail.json()["my_participation"]["active_bid_count"] == 2
+
+    # The cap is enforced *before* charging — a third bid is refused outright.
+    third = await client.post(
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["30.00"]},
+        headers=auth_header(token),
+    )
+    assert third.status_code == 409
+
+
+async def test_batch_request_cannot_contain_duplicate_amounts(client):
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(client, admin_token)
+    open_due_auctions()
+
+    token, _ = await register_and_login(client)
     resp = await client.post(
-        f"/api/v1/auctions/{auction_id}/bids", json={"amount": "10.00"}, headers=_auth(token)
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["10.00", "10.00"]},
+        headers=auth_header(token),
     )
-    assert resp.status_code == 403
+    assert resp.status_code == 422
 
 
-async def test_no_unique_bid_house_keeps_prize_end_to_end(client):
-    admin_token, _ = await _register_and_login(client, role="AUCTION_MANAGER")
-    payload = await _create_auction_payload()
-    payload["no_winner_policy"] = "HOUSE_KEEPS_PRIZE"
-    create_resp = await client.post(
-        "/api/v1/admin/auctions", json=payload, headers=_auth(admin_token)
+async def test_bid_batch_pays_service_fee_times_count(client, fake_provider):
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(client, admin_token, fee="50.00")
+    open_due_auctions()
+
+    token, _ = await register_and_login(client)
+    resp = await client.post(
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": ["10.00", "20.00", "30.00"]},
+        headers=auth_header(token),
     )
-    auction_id = create_resp.json()["id"]
-    await client.post(f"/api/v1/admin/auctions/{auction_id}/publish", headers=_auth(admin_token))
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["bid_count"] == 3
+    assert Decimal(body["service_fee"]) == Decimal("50.00")
+    assert Decimal(body["total_amount"]) == Decimal("150.00")
+    assert fake_provider.initialize_calls[0]["amount"] == Decimal("150.00")
+
+
+async def test_zero_fee_auction_is_rejected(client):
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    resp = await client.post(
+        "/api/v1/admin/auctions",
+        json=await auction_payload(fee="0"),
+        headers=auth_header(admin_token),
+    )
+    assert resp.status_code == 422
+
+
+async def test_no_unique_bid_house_keeps_prize_end_to_end(client, fake_provider):
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(
+        client, admin_token, no_winner_policy="HOUSE_KEEPS_PRIZE"
+    )
     open_due_auctions()
 
     for _ in range(2):
-        token, _ = await _register_and_login(client)
-        await client.post(f"/api/v1/auctions/{auction_id}/join", headers=_auth(token))
-        await client.post(
-            f"/api/v1/auctions/{auction_id}/bids", json={"amount": "10.00"}, headers=_auth(token)
-        )
+        token, _ = await register_and_login(client)
+        await pay_for_bids(client, token, auction_id, ["10.00"], fake_provider)
 
     close_due_auctions()
     settle_auction(auction_id)
@@ -250,9 +272,9 @@ async def test_no_unique_bid_house_keeps_prize_end_to_end(client):
 
 
 async def test_draft_auction_is_not_publicly_visible(client):
-    admin_token, _ = await _register_and_login(client, role="AUCTION_MANAGER")
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
     create_resp = await client.post(
-        "/api/v1/admin/auctions", json=await _create_auction_payload(), headers=_auth(admin_token)
+        "/api/v1/admin/auctions", json=await auction_payload(), headers=auth_header(admin_token)
     )
     auction_id = create_resp.json()["id"]
 
@@ -264,8 +286,35 @@ async def test_draft_auction_is_not_publicly_visible(client):
 
 
 async def test_non_auction_manager_cannot_create_auction(client):
-    token, _ = await _register_and_login(client)  # plain CUSTOMER
+    token, _ = await register_and_login(client)  # plain CUSTOMER
     resp = await client.post(
-        "/api/v1/admin/auctions", json=await _create_auction_payload(), headers=_auth(token)
+        "/api/v1/admin/auctions", json=await auction_payload(), headers=auth_header(token)
     )
     assert resp.status_code == 403
+
+
+async def test_claimed_prize_cannot_be_claimed_twice(client, fake_provider):
+    admin_token, _ = await register_and_login(client, role="AUCTION_MANAGER")
+    auction_id = await create_and_publish_auction(client, admin_token)
+    open_due_auctions()
+
+    token, _ = await register_and_login(client)
+    await pay_for_bids(client, token, auction_id, ["10.00"], fake_provider)
+
+    close_due_auctions()
+    settle_auction(auction_id)
+
+    claim_resp = await client.post(f"/api/v1/auctions/{auction_id}/claim", headers=auth_header(token))
+    assert claim_resp.status_code == 200, claim_resp.text
+    merchant_reference = fake_provider.initialize_calls[-1]["merchant_reference"]
+    fake_provider.set_success(merchant_reference, amount=Decimal(claim_resp.json()["amount"]))
+    webhook_resp = await deliver_webhook(client, merchant_reference=merchant_reference)
+    assert webhook_resp.status_code == 200, webhook_resp.text
+
+    result = await client.get(
+        f"/api/v1/auctions/{auction_id}/results", headers=auth_header(token)
+    )
+    assert result.json()["claim_payment_status"] == "SUCCESS"
+
+    again = await client.post(f"/api/v1/auctions/{auction_id}/claim", headers=auth_header(token))
+    assert again.status_code == 409

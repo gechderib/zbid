@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
 import { Footer } from "@/components/Footer";
+import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { logout as logoutRequest } from "@/features/auth/api";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
@@ -12,7 +13,7 @@ import { useAuthStore } from "@/stores/authStore";
 
 const NAV_LINKS = [
   { to: "/", label: "Home", end: true },
-  { to: "/auctions", label: "Auctions" },
+  { to: "/draws", label: "Draws" },
   { to: "/me/bids", label: "My Bids" },
 ];
 
@@ -31,22 +32,32 @@ export function MainLayout() {
   }
 
   return (
-    <div className={isTelegram ? "tg-safe-area min-h-screen bg-slate-50" : "min-h-screen bg-slate-50"}>
+    <div
+      className={
+        isTelegram
+          ? "tg-safe-area min-h-dvh bg-cream-100"
+          : "min-h-dvh bg-cream-100 bg-[radial-gradient(circle_at_top,theme(colors.brand.50),theme(colors.cream.100)_55%)]"
+      }
+    >
       {!isTelegram && (
-        <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
+        <header className="glass sticky top-0 z-40 border-b border-cream-300/70">
           <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-6">
-              <Link to="/" className="text-lg font-semibold text-brand-700">
-                zbid
+            <div className="flex items-center gap-7">
+              <Link to="/" className="shrink-0 transition-opacity hover:opacity-80">
+                <Logo />
               </Link>
-              <nav className="hidden items-center gap-4 sm:flex">
+              <nav className="hidden items-center gap-1 sm:flex">
                 {NAV_LINKS.map((link) => (
                   <NavLink
                     key={link.to}
                     to={link.to}
                     end={link.end}
                     className={({ isActive }) =>
-                      `text-sm font-medium ${isActive ? "text-brand-700" : "text-slate-600 hover:text-slate-900"}`
+                      `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                        isActive
+                          ? "bg-brand-50 text-brand-700"
+                          : "text-ink-600 hover:bg-cream-200 hover:text-ink-900"
+                      }`
                     }
                   >
                     {link.label}
@@ -62,26 +73,27 @@ export function MainLayout() {
                     <button
                       type="button"
                       onClick={() => setMenuOpen((v) => !v)}
-                      className="flex items-center gap-1.5 rounded-full p-1.5 text-slate-600 hover:bg-slate-100"
+                      className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-glow transition-transform hover:scale-105"
                     >
-                      <UserIcon className="size-5" />
+                      <UserIcon className="size-4" />
                     </button>
                     {menuOpen && (
-                      <div className="absolute right-0 top-10 w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+                      <div className="animate-fade-in-up absolute right-0 top-11 w-48 overflow-hidden rounded-xl border border-cream-300 bg-white py-1 shadow-card-hover">
                         <Link
                           to="/me"
-                          className="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                          className="block px-3 py-2 text-sm text-ink-700 hover:bg-cream-100"
                           onClick={() => setMenuOpen(false)}
                         >
                           Profile
                         </Link>
                         <Link
                           to="/me/payments"
-                          className="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                          className="block px-3 py-2 text-sm text-ink-700 hover:bg-cream-100"
                           onClick={() => setMenuOpen(false)}
                         >
                           My Payments
                         </Link>
+                        <div className="my-1 border-t border-cream-200" />
                         <button
                           type="button"
                           onClick={() => {
@@ -97,7 +109,7 @@ export function MainLayout() {
                   </div>
                 </>
               ) : (
-                <Button asChild size="sm" variant="outline">
+                <Button asChild size="sm">
                   <Link to="/login">Log in</Link>
                 </Button>
               )}
@@ -105,38 +117,53 @@ export function MainLayout() {
           </div>
         </header>
       )}
-      <main className={`mx-auto max-w-4xl px-4 py-6 ${isTelegram ? "pb-20" : ""}`}>
+      <main className="mx-auto max-w-4xl px-4 py-6 pb-24 sm:pb-6">
         <Outlet />
       </main>
-      {!isTelegram && <Footer />}
-      {isTelegram && <TelegramTabBar />}
+      {!isTelegram && <Footer className="pb-20 sm:pb-0" />}
+      <MobileTabBar />
     </div>
   );
 }
 
 const TG_TABS = [
   { to: "/", label: "Home", icon: Home, end: true },
-  { to: "/auctions", label: "Auctions", icon: Gavel },
+  { to: "/draws", label: "Draws", icon: Gavel },
   { to: "/me/bids", label: "Bids", icon: ListOrdered },
   { to: "/me", label: "Profile", icon: UserIcon },
 ];
 
-function TelegramTabBar() {
+/** Fixed bottom tab bar — the primary nav on any narrow viewport (mobile web, not just the
+ * actual Telegram mini app), since the desktop header's nav links are hidden below `sm`. */
+function MobileTabBar() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white">
+    <nav
+      className="glass fixed inset-x-0 bottom-0 z-40 flex border-t border-cream-300/70 sm:hidden"
+      style={{ paddingBottom: "var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))" }}
+    >
       {TG_TABS.map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}
           end={end}
           className={({ isActive }) =>
-            `flex flex-1 flex-col items-center gap-0.5 py-2 text-xs ${
-              isActive ? "text-brand-700" : "text-slate-500"
+            `flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium transition-colors ${
+              isActive ? "text-brand-700" : "text-ink-400"
             }`
           }
         >
-          <Icon className="size-5" />
-          {label}
+          {({ isActive }) => (
+            <>
+              <span
+                className={`flex size-8 items-center justify-center rounded-full transition-colors ${
+                  isActive ? "bg-brand-100" : ""
+                }`}
+              >
+                <Icon className="size-5" />
+              </span>
+              {label}
+            </>
+          )}
         </NavLink>
       ))}
     </nav>

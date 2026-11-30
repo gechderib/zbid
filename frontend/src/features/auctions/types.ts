@@ -8,6 +8,7 @@ export interface AuctionListItem {
   prize_estimated_value: string | null;
   opens_at: string;
   closes_at: string;
+  winning_amount: string | null;
 }
 
 export interface RuleSnapshot {
@@ -27,8 +28,7 @@ export interface RuleSnapshot {
 
 export interface ParticipationStatus {
   is_participant: boolean;
-  status: string | null;
-  has_active_bid: boolean;
+  active_bid_count: number;
 }
 
 export interface AuctionDetail extends AuctionListItem {
@@ -46,11 +46,21 @@ export interface AuctionResult {
   total_bid_count: number;
   settled_at: string;
   i_am_the_winner: boolean;
+  claim_payment_status: string | null;
+  claim_deadline: string | null;
 }
 
-export interface JoinAuctionResponse {
-  participant_id: string;
-  status: string;
-  payment_required: boolean;
-  checkout_url: string | null;
+export interface BidBatchResponse {
+  bid_count: number;
+  service_fee: string;
+  total_amount: string;
+  currency: string;
+  checkout_url: string;
+}
+
+export interface ClaimPaymentResponse {
+  checkout_url: string;
+  amount: string;
+  currency: string;
+  expires_at: string;
 }

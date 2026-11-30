@@ -25,8 +25,8 @@ export const router = createBrowserRouter([
     element: <MainLayout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: "auctions", element: <AuctionsPage /> },
-      { path: "auctions/:auctionId", element: <AuctionDetailPage /> },
+      { path: "draws", element: <AuctionsPage /> },
+      { path: "draws/:auctionId", element: <AuctionDetailPage /> },
       { path: "login", element: <LoginPage /> },
       { path: "register", element: <RegisterPage /> },
       { path: "faq", element: <FAQPage /> },

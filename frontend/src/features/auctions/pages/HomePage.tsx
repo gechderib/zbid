@@ -1,77 +1,111 @@
-import { Gavel, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Gavel } from "lucide-react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Spinner } from "@/components/ui/Spinner";
+import { AuctionGridSkeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/cn";
 
 import { AuctionCard } from "../components/AuctionCard";
 import { useAuctions } from "../hooks";
+import type { AuctionListItem } from "../types";
 
-function Section({ title, status }: { title: string; status: string }) {
-  const { data, isLoading } = useAuctions({ status });
+const SORTS = [
+  { key: "default", label: "Default" },
+  { key: "ends_soon", label: "Ends soon" },
+  { key: "new", label: "New" },
+  { key: "lowest_fee", label: "Lowest fee" },
+  { key: "highest_fee", label: "Highest fee" },
+] as const;
 
-  if (isLoading) return <Spinner />;
-  if (!data || data.length === 0) return null;
+type SortKey = (typeof SORTS)[number]["key"];
 
-  return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {data.map((auction) => (
-          <AuctionCard key={auction.id} auction={auction} />
-        ))}
-      </div>
-    </section>
-  );
+function sortAuctions(list: AuctionListItem[], sort: SortKey): AuctionListItem[] {
+  const sorted = [...list];
+  switch (sort) {
+    case "ends_soon":
+      return sorted.sort((a, b) => new Date(a.closes_at).getTime() - new Date(b.closes_at).getTime());
+    case "new":
+      return sorted.sort((a, b) => new Date(b.opens_at).getTime() - new Date(a.opens_at).getTime());
+    case "lowest_fee":
+      return sorted.sort((a, b) => Number(a.participation_fee) - Number(b.participation_fee));
+    case "highest_fee":
+      return sorted.sort((a, b) => Number(b.participation_fee) - Number(a.participation_fee));
+    default:
+      return sorted;
+  }
 }
 
 export function HomePage() {
-  const { data: liveAuctions } = useAuctions({ status: "OPEN" });
-  const { data: upcoming } = useAuctions({ status: "SCHEDULED" });
-  const { data: completed } = useAuctions({ status: "COMPLETED" });
-  const hasAnything =
-    (liveAuctions?.length ?? 0) + (upcoming?.length ?? 0) + (completed?.length ?? 0) > 0;
+  const { data: liveAuctions, isLoading } = useAuctions({ status: "OPEN" });
+  const [sort, setSort] = useState<SortKey>("default");
+  const hasLive = (liveAuctions?.length ?? 0) > 0;
+
+  const sorted = useMemo(
+    () => sortAuctions(liveAuctions ?? [], sort),
+    [liveAuctions, sort],
+  );
 
   return (
-    <div className="space-y-10">
-      <section className="rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 px-6 py-10 text-white sm:px-10">
-        <h1 className="text-2xl font-bold sm:text-3xl">Win big with the lowest unique bid</h1>
-        <p className="mt-2 max-w-xl text-brand-100">
-          Join an auction, place your bid, and if yours is the lowest amount nobody else
-          chose, you win. Simple, transparent, and fair — every result is auditable.
-        </p>
-        <Button asChild variant="secondary" size="lg" className="mt-5">
-          <Link to="/auctions">Browse auctions</Link>
+    <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-bold text-ink-900 sm:text-3xl">
+            Live draws
+          </h1>
+          <p className="mt-1 text-sm text-ink-500">
+            Join, place the lowest unique bid, and win.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="shrink-0 sm:w-auto">
+          <Link to="/draws">
+            All draws
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
         </Button>
-      </section>
+      </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {[
-          { icon: Gavel, title: "Bid once, fairly", body: "Every bid is private until the auction closes." },
-          { icon: ShieldCheck, title: "Server-settled", body: "Results are computed and locked by our backend, never a client." },
-          { icon: Sparkles, title: "Lowest unique wins", body: "The smallest amount nobody else picked takes the prize." },
-        ].map(({ icon: Icon, title, body }) => (
-          <div key={title} className="rounded-xl border border-slate-200 p-4">
-            <Icon className="size-6 text-brand-600" aria-hidden="true" />
-            <h3 className="mt-2 font-semibold text-slate-900">{title}</h3>
-            <p className="mt-1 text-sm text-slate-500">{body}</p>
-          </div>
-        ))}
-      </section>
+      {hasLive && (
+        <div className="flex flex-wrap gap-2">
+          {SORTS.map((s) => (
+            <button
+              key={s.key}
+              type="button"
+              onClick={() => setSort(s.key)}
+              className={cn(
+                "rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all",
+                sort === s.key
+                  ? "bg-gradient-to-b from-brand-500 to-brand-700 text-cream shadow-glow"
+                  : "bg-cream-200 text-ink-700 hover:bg-cream-300",
+              )}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {!hasAnything ? (
+      {isLoading ? (
+        <AuctionGridSkeleton />
+      ) : !hasLive ? (
         <EmptyState
           icon={Gavel}
-          title="No auctions yet"
-          description="Check back soon — new draws are added regularly."
+          title="No live draws right now"
+          description="Check back soon, or browse upcoming and completed draws."
         />
       ) : (
-        <>
-          <Section title="Live now" status="OPEN" />
-          <Section title="Upcoming" status="SCHEDULED" />
-          <Section title="Recently completed" status="COMPLETED" />
-        </>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {sorted.map((auction, i) => (
+            <div
+              key={auction.id}
+              className="animate-fade-in-up"
+              style={{ animationDelay: `${Math.min(i, 6) * 60}ms` }}
+            >
+              <AuctionCard auction={auction} />
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -5,11 +5,12 @@ import { useNavigate } from "react-router-dom";
 
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { FieldError, Input, Label } from "@/components/ui/Input";
+import { FieldError, Label, PasswordInput } from "@/components/ui/Input";
 import { getApiErrorMessage } from "@/lib/apiError";
 
 import { registerUser } from "../api";
 import { registerSchema, type RegisterFormValues } from "../schemas";
+import { PhoneField } from "./PhoneField";
 
 export function RegisterForm() {
   const navigate = useNavigate();
@@ -20,9 +21,8 @@ export function RegisterForm() {
     setServerError(null);
     try {
       await registerUser({
-        email: values.email || undefined,
+        phone: values.phone,
         password: values.password,
-        display_name: values.displayName || undefined,
       });
       navigate("/login", { replace: true, state: { justRegistered: true } });
     } catch (err: unknown) {
@@ -33,31 +33,23 @@ export function RegisterForm() {
   return (
     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
       {serverError && <Alert variant="error">{serverError}</Alert>}
-      <div>
-        <Label htmlFor="displayName">Display name</Label>
-        <Input id="displayName" autoComplete="name" {...form.register("displayName")} />
-      </div>
-      <div>
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" type="email" autoComplete="email" {...form.register("email")} />
-        <FieldError>{form.formState.errors.email?.message}</FieldError>
-      </div>
+      <PhoneField register={form.register("phone")} error={form.formState.errors.phone?.message} />
       <div>
         <Label htmlFor="password">Password</Label>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="new-password"
+          maxLength={6}
           {...form.register("password")}
         />
         <FieldError>{form.formState.errors.password?.message}</FieldError>
       </div>
       <div>
         <Label htmlFor="confirmPassword">Confirm password</Label>
-        <Input
+        <PasswordInput
           id="confirmPassword"
-          type="password"
           autoComplete="new-password"
+          maxLength={6}
           {...form.register("confirmPassword")}
         />
         <FieldError>{form.formState.errors.confirmPassword?.message}</FieldError>

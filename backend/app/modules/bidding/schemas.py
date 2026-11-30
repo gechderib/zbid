@@ -4,11 +4,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
-
-
-class BidCreateRequest(BaseModel):
-    amount: Decimal = Field(gt=0)
+from pydantic import BaseModel, ConfigDict
 
 
 class BidRead(BaseModel):
@@ -16,6 +12,7 @@ class BidRead(BaseModel):
 
     id: uuid.UUID
     auction_id: uuid.UUID
+    auction_title: str
     amount: Decimal
     status: str
     submitted_at: datetime

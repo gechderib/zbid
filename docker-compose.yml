@@ -169,3 +169,22 @@ services:
       - zbid_internal
     ports:
       - "8080:80"
+
+  # Lightweight DB browser for local development — inspect/edit rows directly.
+  # `profiles` keeps it out of a plain `docker compose up`; start it with
+  # `docker compose --profile tools up -d adminer` (see README). This also means it's never
+  # started even if docker-compose.prod.yml were accidentally combined with this file.
+  adminer:
+    image: adminer:4.8.1
+    restart: unless-stopped
+    profiles: ["tools"]
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+      ADMINER_DESIGN: pepa-linha
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - zbid_internal
+    ports:
+      - "127.0.0.1:8081:8080"

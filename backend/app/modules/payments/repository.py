@@ -60,6 +60,17 @@ async def get_by_id(session: AsyncSession, payment_id: uuid.UUID) -> Payment | N
     return (await session.execute(stmt)).scalar_one_or_none()
 
 
+async def get_by_purpose_ref(
+    session: AsyncSession, *, user_id: uuid.UUID, purpose: str, purpose_ref_id: str
+) -> Payment | None:
+    stmt = select(Payment).where(
+        Payment.user_id == user_id,
+        Payment.purpose == purpose,
+        Payment.purpose_ref_id == purpose_ref_id,
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
 async def list_for_user(
     session: AsyncSession, user_id: uuid.UUID, *, limit: int, offset: int
 ) -> list[Payment]:

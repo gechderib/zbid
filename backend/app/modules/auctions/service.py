@@ -10,25 +10,36 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.exceptions import ConflictError, InvalidStateTransitionError, NotFoundError
+from app.core.exceptions import (
+    ConflictError,
+    ForbiddenError,
+    InvalidStateTransitionError,
+    NotFoundError,
+)
 from app.modules.admin.audit import write_audit_log
 from app.modules.auctions import repository as auctions_repo
-from app.modules.auctions.models import Auction, AuctionParticipant, AuctionRuleSnapshot
+from app.modules.auctions.models import Auction, AuctionRuleSnapshot
 from app.modules.auctions.schemas import (
     AuctionCreateRequest,
     AuctionDetailRead,
     AuctionListItem,
     AuctionResultRead,
-    JoinAuctionResponse,
+    BidBatchRequest,
+    BidBatchResponse,
+    ClaimPaymentResponse,
     ParticipationStatus,
     RuleSnapshotRead,
 )
-from app.modules.bidding.repository import list_active_bids_for_participant
+from app.modules.bidding import service as bidding_service
+from app.modules.bidding.repository import (
+    count_active_bids_for_participant,
+    list_active_bids_for_participant,
+)
+from app.modules.payments import repository as payments_repo
 from app.modules.payments import service as payments_service
 from app.modules.payments.provider import PaymentProvider
 from app.modules.users.models import User
@@ -157,66 +168,95 @@ async def reschedule_auction(
     return auction
 
 
-async def join_auction(
+async def submit_bid_batch(
     session: AsyncSession,
     auction_id: uuid.UUID,
     *,
     user: User,
     provider: PaymentProvider,
-) -> JoinAuctionResponse:
+    data: BidBatchRequest,
+) -> BidBatchResponse:
+    """Every bid costs its own service fee — there is no free bid, and no separate "join"
+    step before you can bid. Paying for N amounts here places N bids once that payment is
+    confirmed (`payments/service.py::_grant_bid_fee`), never before.
+    """
     auction = await auctions_repo.get_by_id(session, auction_id)
     if auction is None:
         raise NotFoundError("Auction not found")
     if auction.status != "OPEN":
-        raise ConflictError("This auction is not open for participation")
+        raise ConflictError("This draw is not open for bidding")
+    if auction.rule_snapshot is None:
+        raise ConflictError("This draw has no active rule configuration")
 
-    is_free = auction.participation_fee == Decimal("0")
-    settings = get_settings()
+    snapshot = auction.rule_snapshot
+    for amount in data.amounts:
+        bidding_service._validate_amount(amount, snapshot)
 
-    existing = await auctions_repo.get_participant(session, auction_id, user.id)
-    if existing is not None:
-        checkout_url = None
-        if existing.status == "PENDING_PAYMENT":
-            payment = await payments_service.initiate_participation_payment(
-                session,
-                user=user,
-                auction=auction,
-                provider=provider,
-                settings=settings,
-            )
-            checkout_url = payment.checkout_url
-        return JoinAuctionResponse(
-            participant_id=existing.id,
-            status=existing.status,
-            payment_required=existing.status == "PENDING_PAYMENT",
-            checkout_url=checkout_url,
+    # Fail fast, before any money changes hands: a batch that would blow past the per-person
+    # cap (or add a second bid to a single-bid auction) must never be charged for in the first
+    # place — the alternative is a paid-for bid silently never materializing at grant time.
+    existing_participant = await auctions_repo.get_participant(session, auction_id, user.id)
+    active_bid_count = 0
+    if existing_participant is not None:
+        active_bid_count = await count_active_bids_for_participant(session, existing_participant.id)
+    effective_max = snapshot.max_bids_per_user if snapshot.allow_multiple_bids else 1
+    if active_bid_count + len(data.amounts) > effective_max:
+        remaining = max(effective_max - active_bid_count, 0)
+        raise ConflictError(
+            f"You can place at most {remaining} more bid(s) on this draw "
+            f"(limit {effective_max} per person)"
         )
 
-    participant = AuctionParticipant(
-        auction_id=auction_id,
-        user_id=user.id,
-        status="ELIGIBLE" if is_free else "PENDING_PAYMENT",
+    payment = await payments_service.initiate_bid_fee_payment(
+        session,
+        user=user,
+        auction=auction,
+        amounts=data.amounts,
+        provider=provider,
+        settings=get_settings(),
     )
-    session.add(participant)
-    await session.commit()
-    await session.refresh(participant)
+    assert payment.checkout_url is not None
+    # When this resumed an earlier, still-payable attempt instead of charging again, reflect
+    # *that* payment's actual bid count/total — not the (never charged) amounts just submitted.
+    bid_count = len(payment.pending_bid_amounts) if payment.pending_bid_amounts else len(data.amounts)
+    return BidBatchResponse(
+        bid_count=bid_count,
+        service_fee=auction.participation_fee,
+        total_amount=payment.amount,
+        currency=payment.currency,
+        checkout_url=payment.checkout_url,
+    )
 
-    checkout_url = None
-    if not is_free:
-        payment = await payments_service.initiate_participation_payment(
-            session,
-            user=user,
-            auction=auction,
-            provider=provider,
-            settings=settings,
-        )
-        checkout_url = payment.checkout_url
 
-    return JoinAuctionResponse(
-        participant_id=participant.id,
-        status=participant.status,
-        payment_required=not is_free,
-        checkout_url=checkout_url,
+async def claim_prize(
+    session: AsyncSession, auction_id: uuid.UUID, *, user: User, provider: PaymentProvider
+) -> ClaimPaymentResponse:
+    auction = await auctions_repo.get_by_id(session, auction_id)
+    if auction is None:
+        raise NotFoundError("Auction not found")
+    if auction.status != "COMPLETED":
+        raise ConflictError("This draw has not been settled yet")
+
+    result = await auctions_repo.get_result(session, auction_id)
+    if result is None or result.winning_bid_id is None:
+        raise ConflictError("This draw has no winner to claim")
+
+    participant = await auctions_repo.get_participant(session, auction_id, user.id)
+    if participant is None:
+        raise ForbiddenError("You did not win this draw")
+    active_bids = await list_active_bids_for_participant(session, participant.id)
+    if not any(b.id == result.winning_bid_id for b in active_bids):
+        raise ForbiddenError("You did not win this draw")
+
+    payment = await payments_service.initiate_claim_payment(
+        session, user=user, auction=auction, result=result, provider=provider, settings=get_settings()
+    )
+    assert payment.checkout_url is not None
+    return ClaimPaymentResponse(
+        checkout_url=payment.checkout_url,
+        amount=payment.amount,
+        currency=payment.currency,
+        expires_at=payment.expires_at,
     )
 
 
@@ -233,11 +273,10 @@ async def get_auction_detail(
     if current_user_id is not None:
         participant = await auctions_repo.get_participant(session, auction_id, current_user_id)
         if participant is not None:
-            active_bids = await list_active_bids_for_participant(session, participant.id)
+            active_bid_count = await count_active_bids_for_participant(session, participant.id)
             my_participation = ParticipationStatus(
                 is_participant=True,
-                status=participant.status,
-                has_active_bid=len(active_bids) > 0,
+                active_bid_count=active_bid_count,
             )
 
     return AuctionDetailRead(
@@ -268,7 +307,18 @@ async def list_public_auctions(
     auctions = await auctions_repo.list_auctions(
         session, status=status, search=search, limit=limit, offset=offset
     )
-    return [AuctionListItem.model_validate(a) for a in auctions if a.status != "DRAFT"]
+    visible = [a for a in auctions if a.status != "DRAFT"]
+
+    completed_ids = [a.id for a in visible if a.status == "COMPLETED"]
+    results_by_auction = await auctions_repo.get_results_for_auctions(session, completed_ids)
+
+    items = []
+    for auction in visible:
+        item = AuctionListItem.model_validate(auction)
+        result = results_by_auction.get(auction.id)
+        item.winning_amount = result.winning_amount if result else None
+        items.append(item)
+    return items
 
 
 async def get_auction_result(
@@ -285,11 +335,20 @@ async def get_auction_result(
         raise ConflictError("This auction has not been settled yet")
 
     i_am_winner = False
+    claim_payment_status: str | None = None
+    claim_deadline: datetime | None = None
     if current_user_id is not None and result.winning_bid_id is not None:
         participant = await auctions_repo.get_participant(session, auction_id, current_user_id)
         if participant is not None:
             active_bids = await list_active_bids_for_participant(session, participant.id)
             i_am_winner = any(b.id == result.winning_bid_id for b in active_bids)
+        if i_am_winner:
+            claim_payment = await payments_repo.get_by_purpose_ref(
+                session, user_id=current_user_id, purpose="PRIZE_CLAIM", purpose_ref_id=str(auction_id)
+            )
+            if claim_payment is not None:
+                claim_payment_status = claim_payment.status
+                claim_deadline = claim_payment.expires_at
 
     return AuctionResultRead(
         policy_applied=result.policy_applied,
@@ -298,4 +357,6 @@ async def get_auction_result(
         total_bid_count=result.total_bid_count,
         settled_at=result.settled_at,
         i_am_the_winner=i_am_winner,
+        claim_payment_status=claim_payment_status,
+        claim_deadline=claim_deadline,
     )

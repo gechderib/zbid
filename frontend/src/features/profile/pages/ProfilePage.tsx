@@ -1,21 +1,30 @@
+import { LogOut, ShieldCheck, ShieldOff } from "lucide-react";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import { Alert } from "@/components/ui/Alert";
+import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Input";
-import { updateMe } from "@/features/auth/api";
+import { logout as logoutRequest, updateMe } from "@/features/auth/api";
+import { setAccessToken } from "@/lib/apiClient";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { useAuthStore } from "@/stores/authStore";
 
 export function ProfilePage() {
   const user = useAuthStore((s) => s.user);
   const setUser = useAuthStore((s) => s.setUser);
+  const navigate = useNavigate();
   const [displayName, setDisplayName] = useState("");
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   if (!user) return null;
+
+  const identifier = user.phone ?? user.email ?? "zbid user";
+  const initial = identifier.charAt(0).toUpperCase();
 
   async function handleSave() {
     setStatus("saving");
@@ -30,30 +39,67 @@ export function ProfilePage() {
     }
   }
 
+  async function handleLogout() {
+    setLoggingOut(true);
+    await logoutRequest().catch(() => {});
+    setAccessToken(null);
+    setUser(null);
+    navigate("/");
+  }
+
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Profile</h1>
+    <div className="mx-auto max-w-lg space-y-4 pb-4">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ink-900 via-ink-900 to-brand-900 p-5 text-cream shadow-card">
+        <div className="flex items-center gap-4">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white/10 font-display text-xl font-bold">
+            {initial}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate font-display text-lg font-bold">{identifier}</p>
+            {user.email && user.phone && (
+              <p className="truncate text-xs text-cream/60">{user.email}</p>
+            )}
+            <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold">
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              {user.status === "ACTIVE" ? "Verified bidder" : user.status.replace("_", " ").toLowerCase()}
+            </span>
+          </div>
+        </div>
+      </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <Label>Email</Label>
-            <p className="text-sm text-slate-700">{user.email ?? "—"}</p>
-          </div>
+        <CardContent className="grid grid-cols-2 gap-4">
           <div>
             <Label>Phone</Label>
-            <p className="text-sm text-slate-700">{user.phone ?? "—"}</p>
+            <p className="text-sm font-medium text-ink-700">{user.phone ?? "—"}</p>
           </div>
+          {user.email && (
+            <div>
+              <Label>Email</Label>
+              <p className="text-sm font-medium text-ink-700">{user.email}</p>
+            </div>
+          )}
           <div>
             <Label>Account status</Label>
-            <p className="text-sm text-slate-700">{user.status}</p>
+            <Badge tone={user.status === "ACTIVE" ? "live" : "neutral"}>{user.status}</Badge>
           </div>
           <div>
             <Label>Two-factor authentication</Label>
-            <p className="text-sm text-slate-700">{user.mfa_enabled ? "Enabled" : "Not enabled"}</p>
+            <span
+              className={`inline-flex items-center gap-1.5 text-sm font-medium ${
+                user.mfa_enabled ? "text-brand-700" : "text-ink-400"
+              }`}
+            >
+              {user.mfa_enabled ? (
+                <ShieldCheck className="size-4" />
+              ) : (
+                <ShieldOff className="size-4" />
+              )}
+              {user.mfa_enabled ? "Enabled" : "Not enabled"}
+            </span>
           </div>
         </CardContent>
       </Card>
@@ -75,6 +121,16 @@ export function ProfilePage() {
           </Button>
         </CardContent>
       </Card>
+
+      <button
+        type="button"
+        onClick={handleLogout}
+        disabled={loggingOut}
+        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-cream-300/80 bg-white px-4 py-3 text-sm font-semibold text-red-600 shadow-card transition-colors hover:bg-red-50 disabled:opacity-60"
+      >
+        <LogOut className="size-4" aria-hidden="true" />
+        {loggingOut ? "Logging out…" : "Log out"}
+      </button>
     </div>
   );
 }

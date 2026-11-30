@@ -5,13 +5,14 @@ import { useNavigate } from "react-router-dom";
 
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { FieldError, Input, Label } from "@/components/ui/Input";
+import { FieldError, Input, Label, PasswordInput } from "@/components/ui/Input";
 import { setAccessToken } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/authStore";
 
 import { login, verifyMfa } from "../api";
 import { loginSchema, mfaCodeSchema, type LoginFormValues, type MfaCodeFormValues } from "../schemas";
 import { isMfaRequired } from "../types";
+import { PhoneField } from "./PhoneField";
 
 export function LoginForm() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export function LoginForm() {
   async function onSubmitCredentials(values: LoginFormValues) {
     setServerError(null);
     try {
-      const result = await login({ email: values.email, password: values.password });
+      const result = await login({ phone: values.phone, password: values.password });
       if (isMfaRequired(result)) {
         setMfaToken(result.mfa_token);
         return;
@@ -34,7 +35,7 @@ export function LoginForm() {
       setUser(result.user);
       navigate("/", { replace: true });
     } catch {
-      setServerError("Invalid email or password.");
+      setServerError("Invalid phone number or password.");
     }
   }
 
@@ -54,7 +55,7 @@ export function LoginForm() {
   if (mfaToken) {
     return (
       <form onSubmit={mfaForm.handleSubmit(onSubmitMfa)} className="space-y-4">
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-ink-600">
           Enter the 6-digit code from your authenticator app.
         </p>
         {serverError && <Alert variant="error">{serverError}</Alert>}
@@ -79,17 +80,16 @@ export function LoginForm() {
   return (
     <form onSubmit={credentialsForm.handleSubmit(onSubmitCredentials)} className="space-y-4">
       {serverError && <Alert variant="error">{serverError}</Alert>}
-      <div>
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" type="email" autoComplete="email" {...credentialsForm.register("email")} />
-        <FieldError>{credentialsForm.formState.errors.email?.message}</FieldError>
-      </div>
+      <PhoneField
+        register={credentialsForm.register("phone")}
+        error={credentialsForm.formState.errors.phone?.message}
+      />
       <div>
         <Label htmlFor="password">Password</Label>
-        <Input
+        <PasswordInput
           id="password"
-          type="password"
           autoComplete="current-password"
+          maxLength={6}
           {...credentialsForm.register("password")}
         />
         <FieldError>{credentialsForm.formState.errors.password?.message}</FieldError>

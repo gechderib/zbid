@@ -15,7 +15,9 @@ from app.modules.auctions.schemas import (
     AuctionDetailRead,
     AuctionListItem,
     AuctionResultRead,
-    JoinAuctionResponse,
+    BidBatchRequest,
+    BidBatchResponse,
+    ClaimPaymentResponse,
 )
 from app.modules.auth.dependencies import (
     CurrentPrincipal,
@@ -67,14 +69,29 @@ async def get_auction_results(
     )
 
 
-@router.post("/{auction_id}/join", response_model=JoinAuctionResponse)
-async def join_auction(
+@router.post("/{auction_id}/bids/batch", response_model=BidBatchResponse)
+async def submit_bid_batch(
+    auction_id: uuid.UUID,
+    data: BidBatchRequest,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    provider: PaymentProvider = Depends(get_payment_provider),
+) -> BidBatchResponse:
+    """Every bid costs its own service fee (non-refundable) — this is the only way to bid,
+    whether it's your first on this draw or your tenth: pick 1+ amounts, pay
+    `service_fee * count`, and each one becomes an active bid once that payment is confirmed."""
+    return await service.submit_bid_batch(session, auction_id, user=user, provider=provider, data=data)
+
+
+@router.post("/{auction_id}/claim", response_model=ClaimPaymentResponse)
+async def claim_prize(
     auction_id: uuid.UUID,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
     provider: PaymentProvider = Depends(get_payment_provider),
-) -> JoinAuctionResponse:
-    return await service.join_auction(session, auction_id, user=user, provider=provider)
+) -> ClaimPaymentResponse:
+    """The winner's payment for their own winning bid amount, to actually claim the prize."""
+    return await service.claim_prize(session, auction_id, user=user, provider=provider)
 
 
 # ---- Admin (require_permission enforces RBAC + MFA — docs/security.md §3) ----

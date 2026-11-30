@@ -28,14 +28,14 @@ const FAQS = [
 export function FAQPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold text-slate-900">Frequently asked questions</h1>
+      <h1 className="text-2xl font-bold text-ink-900">Frequently asked questions</h1>
       <div className="space-y-3">
         {FAQS.map(({ q, a }) => (
-          <details key={q} className="group rounded-lg border border-slate-200 p-4">
-            <summary className="cursor-pointer list-none font-medium text-slate-900 group-open:text-brand-700">
+          <details key={q} className="group rounded-lg border border-cream-300 p-4">
+            <summary className="cursor-pointer list-none font-medium text-ink-900 group-open:text-brand-700">
               {q}
             </summary>
-            <p className="mt-2 text-sm text-slate-600">{a}</p>
+            <p className="mt-2 text-sm text-ink-600">{a}</p>
           </details>
         ))}
       </div>

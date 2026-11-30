@@ -16,7 +16,7 @@ export function CountdownTimer({ target }: { target: string }) {
 
   const diffMs = new Date(target).getTime() - now;
   if (diffMs <= 0) {
-    return <span className="font-medium text-slate-500">Closed</span>;
+    return <span className="font-medium text-ink-500">Closed</span>;
   }
 
   const totalSeconds = Math.floor(diffMs / 1000);
@@ -32,5 +32,13 @@ export function CountdownTimer({ target }: { target: string }) {
         ? [`${hours}h`, `${minutes}m`, `${seconds}s`]
         : [`${minutes}m`, `${seconds}s`];
 
-  return <span className="font-mono font-medium text-brand-700">{parts.join(" ")}</span>;
+  // Under a day left — the one place the countdown breaks from brand navy, so it reads as
+  // urgent rather than just another accent color.
+  const isUrgent = diffMs < 24 * 60 * 60 * 1000;
+
+  return (
+    <span className={`font-mono font-medium ${isUrgent ? "text-urgent" : "text-brand-700"}`}>
+      {parts.join(" ")}
+    </span>
+  );
 }

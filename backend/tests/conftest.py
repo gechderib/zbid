@@ -51,6 +51,19 @@ async def client(app):
         yield ac
 
 
+@pytest.fixture
+def fake_provider(app):
+    """Stands in for real Chapa network calls — shared by every integration test that needs a
+    payment to succeed (which, now that every bid costs its own service fee, is most of them)."""
+    from app.modules.payments.dependencies import get_payment_provider
+    from tests.integration.helpers import FakePaymentProvider
+
+    provider = FakePaymentProvider()
+    app.dependency_overrides[get_payment_provider] = lambda: provider
+    yield provider
+    app.dependency_overrides.pop(get_payment_provider, None)
+
+
 @pytest.fixture(autouse=True)
 async def _reset_async_io_singletons():
     """pytest-asyncio gives each test function its own event loop, but app/db/session.py's

@@ -1,11 +1,20 @@
 import { z } from "zod";
 
+// The field only ever holds the 9-digit subscriber number — "+251" is a fixed prefix shown
+// beside it (PhoneField.tsx), never part of what's typed or validated here. The transform
+// prepends it so every consumer of a parsed form value gets the full "251XXXXXXXXX" the API
+// expects, without having to remember to do it themselves.
+const phoneSchema = z
+  .string()
+  .trim()
+  .regex(/^[79]\d{8}$/, "Enter a 9-digit number starting with 9 or 7")
+  .transform((v) => `251${v}`);
+
 export const registerSchema = z
   .object({
-    email: z.string().email("Enter a valid email").optional().or(z.literal("")),
-    password: z.string().min(10, "Must be at least 10 characters"),
+    phone: phoneSchema,
+    password: z.string().length(6, "Must be exactly 6 characters"),
     confirmPassword: z.string(),
-    displayName: z.string().max(100).optional().or(z.literal("")),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
@@ -15,7 +24,7 @@ export const registerSchema = z
 export type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export const loginSchema = z.object({
-  email: z.string().email("Enter a valid email"),
+  phone: phoneSchema,
   password: z.string().min(1, "Password is required"),
 });
 

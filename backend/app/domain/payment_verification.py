@@ -19,6 +19,9 @@ _TERMINAL_PROVIDER_STATUS_MAP = {"FAILED": "FAILED", "CANCELLED": "CANCELLED"}
 @dataclass(frozen=True)
 class VerificationOutcome:
     new_status: str
+    # True exactly on a payment's first confirmed success — the caller dispatches on
+    # `payment.purpose` to run the right grant logic (bid fee vs. prize claim); this field
+    # itself doesn't know or care which.
     grant_participation: bool
     event_type: str
 

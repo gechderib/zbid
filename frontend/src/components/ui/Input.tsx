@@ -1,4 +1,5 @@
-import { forwardRef } from "react";
+import { Eye, EyeOff } from "lucide-react";
+import { forwardRef, useState } from "react";
 import type { InputHTMLAttributes, LabelHTMLAttributes } from "react";
 
 import { cn } from "@/lib/cn";
@@ -8,9 +9,9 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
     <input
       ref={ref}
       className={cn(
-        "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900",
-        "placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30",
-        "disabled:cursor-not-allowed disabled:bg-slate-50",
+        "h-11 w-full rounded-xl border border-cream-400 bg-white px-3.5 text-sm text-ink-900 transition-shadow",
+        "placeholder:text-ink-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15",
+        "disabled:cursor-not-allowed disabled:bg-cream-100",
         className,
       )}
       {...props}
@@ -19,9 +20,36 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 );
 Input.displayName = "Input";
 
+/** An Input with an eye icon that toggles between masked and plaintext — the field itself
+ * still submits/validates as plain text either way, this only ever changes what's on screen. */
+export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
+  ({ className, ...props }, ref) => {
+    const [visible, setVisible] = useState(false);
+    return (
+      <div className="relative">
+        <Input
+          ref={ref}
+          type={visible ? "text" : "password"}
+          className={cn("pr-11", className)}
+          {...props}
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((v) => !v)}
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-600"
+          aria-label={visible ? "Hide password" : "Show password"}
+        >
+          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </button>
+      </div>
+    );
+  },
+);
+PasswordInput.displayName = "PasswordInput";
+
 export function Label({ className, ...props }: LabelHTMLAttributes<HTMLLabelElement>) {
   return (
-    <label className={cn("mb-1.5 block text-sm font-medium text-slate-700", className)} {...props} />
+    <label className={cn("mb-1.5 block text-sm font-medium text-ink-700", className)} {...props} />
   );
 }
 

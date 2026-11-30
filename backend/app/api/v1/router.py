@@ -8,7 +8,7 @@ from app.api.v1 import health
 from app.modules.auctions.router import admin_router as auctions_admin_router
 from app.modules.auctions.router import router as auctions_router
 from app.modules.auth.router import router as auth_router
-from app.modules.bidding.router import auction_bids_router, my_bids_router
+from app.modules.bidding.router import my_bids_router
 from app.modules.notifications.router import router as notifications_router
 from app.modules.payments.router import router as payments_router
 from app.modules.payments.webhook_router import router as chapa_webhook_router
@@ -23,7 +23,6 @@ api_router.include_router(telegram_auth_router)
 api_router.include_router(users_me_router)
 api_router.include_router(telegram_me_router)
 api_router.include_router(auctions_router)
-api_router.include_router(auction_bids_router)
 api_router.include_router(my_bids_router)
 api_router.include_router(notifications_router)
 api_router.include_router(payments_router)

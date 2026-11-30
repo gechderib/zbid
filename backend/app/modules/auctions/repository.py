@@ -65,6 +65,22 @@ async def get_participant(
     return (await session.execute(stmt)).scalar_one_or_none()
 
 
+async def get_participant_for_update(
+    session: AsyncSession, auction_id: uuid.UUID, user_id: uuid.UUID
+) -> AuctionParticipant | None:
+    """Locks the participant row for the duration of the transaction — the real concurrency
+    guard for the active-bid-count check (docs/auction-rules.md §4): two concurrent bid
+    submissions from the same participant now serialize on this lock instead of racing to
+    insert, which a DB-level unique index can no longer do once more than one simultaneous
+    active bid is allowed (`allow_multiple_bids = true`)."""
+    stmt = (
+        select(AuctionParticipant)
+        .where(AuctionParticipant.auction_id == auction_id, AuctionParticipant.user_id == user_id)
+        .with_for_update()
+    )
+    return (await session.execute(stmt)).scalar_one_or_none()
+
+
 async def get_participants_for_user(
     session: AsyncSession, user_id: uuid.UUID
 ) -> list[AuctionParticipant]:
@@ -75,6 +91,16 @@ async def get_participants_for_user(
 async def get_result(session: AsyncSession, auction_id: uuid.UUID) -> AuctionResult | None:
     stmt = select(AuctionResult).where(AuctionResult.auction_id == auction_id)
     return (await session.execute(stmt)).scalar_one_or_none()
+
+
+async def get_results_for_auctions(
+    session: AsyncSession, auction_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, AuctionResult]:
+    if not auction_ids:
+        return {}
+    stmt = select(AuctionResult).where(AuctionResult.auction_id.in_(auction_ids))
+    results = (await session.execute(stmt)).scalars().all()
+    return {r.auction_id: r for r in results}
 
 
 async def get_due_to_open(session: AsyncSession, *, now: datetime) -> list[Auction]:

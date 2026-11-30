@@ -50,6 +50,11 @@ class Payment(Base, UUIDPrimaryKeyMixin):
     initiated_at: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(nullable=True)
     expires_at: Mapped[datetime] = mapped_column(nullable=False)
+    # Only set for purpose="BID_FEE": the bid amounts this payment covers, as decimal strings
+    # (never float) — placed as real Bid rows only once this payment is confirmed (service.py
+    # `_grant_bid_fee`). Every bid costs its own service fee, so there is no "free" bid path;
+    # this is how a batch of N bids paid for in one checkout gets created atomically on success.
+    pending_bid_amounts: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
 
 
 class PaymentEvent(Base, UUIDPrimaryKeyMixin):

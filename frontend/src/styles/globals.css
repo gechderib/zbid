@@ -13,7 +13,39 @@ body,
 }
 
 body {
-  @apply bg-white text-slate-900 antialiased;
+  @apply bg-cream-100 text-ink antialiased;
+  font-feature-settings: "cv11", "ss01";
+  /* Defense-in-depth for mobile: a single unwrapped flex/grid row anywhere in the app
+     shouldn't be able to widen the whole page and force horizontal scroll. */
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  @apply font-display;
+}
+
+::selection {
+  @apply bg-brand-200 text-brand-900;
+}
+
+/* Thin, subtle scrollbar — cosmetic only, never relied on for functionality. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-cream-300;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-cream-400;
 }
 
 /* Telegram Mini App safe-area support (docs: frontend/src/features/telegram) */
@@ -22,4 +54,52 @@ body {
   padding-bottom: var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
   padding-left: var(--tg-safe-area-inset-left, env(safe-area-inset-left, 0px));
   padding-right: var(--tg-safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+@layer utilities {
+  /* Frosted-glass surface used by the sticky header and overlay panels. */
+  .glass {
+    @apply bg-cream-50/80 backdrop-blur-xl backdrop-saturate-150;
+  }
+
+  /* Animated brand-colored mesh backdrop for hero/auth sections. Decorative only — marked
+     aria-hidden wherever it's used. */
+  .mesh-bg {
+    @apply bg-mesh-brand bg-brand-950;
+    background-size: 150% 150%;
+  }
+
+  /* Gradient text clip for headline accents. */
+  .text-gradient {
+    @apply bg-gradient-to-r from-brand-600 via-brand-500 to-mint-400 bg-clip-text text-transparent;
+  }
+
+  /* Skeleton loading shimmer, used in place of a bare spinner for list/content placeholders. */
+  .skeleton {
+    @apply relative overflow-hidden rounded-lg bg-cream-200;
+  }
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.65),
+      transparent
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after,
+    .animate-float,
+    .animate-float-delayed,
+    .animate-gradient-x,
+    .animate-pulse-ring,
+    .animate-fade-in-up,
+    .animate-fade-in {
+      animation: none !important;
+    }
+  }
 }

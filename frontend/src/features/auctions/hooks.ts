@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getAuction, getAuctionResult, joinAuction, listAuctions } from "./api";
+import { claimPrize, getAuction, getAuctionResult, listAuctions, submitBidBatch } from "./api";
 
 export function useAuctions(params: { status?: string; search?: string }) {
   return useQuery({
@@ -28,12 +28,19 @@ export function useAuctionResult(id: string | undefined, enabled: boolean) {
   });
 }
 
-export function useJoinAuction(auctionId: string) {
+export function useSubmitBidBatch(auctionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => joinAuction(auctionId),
+    mutationFn: (amounts: string[]) => submitBidBatch(auctionId, amounts),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["auction", auctionId] });
+      queryClient.invalidateQueries({ queryKey: ["my-bids"] });
     },
+  });
+}
+
+export function useClaimPrize(auctionId: string) {
+  return useMutation({
+    mutationFn: () => claimPrize(auctionId),
   });
 }

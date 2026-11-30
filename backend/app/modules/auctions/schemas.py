@@ -6,6 +6,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+_MAX_BIDS_PER_BATCH = 100
+
 
 class RuleSnapshotRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -36,12 +38,17 @@ class AuctionListItem(BaseModel):
     prize_estimated_value: Decimal | None
     opens_at: datetime
     closes_at: datetime
+    # Populated only for COMPLETED auctions, so the Draws page's "Past Draws" tab can show the
+    # winning amount without a per-item results fetch.
+    winning_amount: Decimal | None = None
 
 
 class ParticipationStatus(BaseModel):
     is_participant: bool
-    status: str | None = None
-    has_active_bid: bool = False
+    # How many ACTIVE bids this user already has on this auction — replaces the old boolean
+    # (`has_active_bid`) now that more than one is normal, and lets the frontend show how much
+    # of `rules.max_bids_per_user` is left.
+    active_bid_count: int = 0
 
 
 class AuctionDetailRead(AuctionListItem):
@@ -59,13 +66,20 @@ class AuctionResultRead(BaseModel):
     total_bid_count: int
     settled_at: datetime
     i_am_the_winner: bool = False
+    # Only meaningful when `i_am_the_winner` — the winner's own prize-claim payment status
+    # ("CREATED"/"PENDING"/"PROCESSING" = unpaid, "SUCCESS" = claimed, "EXPIRED"/"FAILED"/
+    # "CANCELLED" = missed or failed), or None if there's nothing to claim (no winner, or not you).
+    claim_payment_status: str | None = None
+    claim_deadline: datetime | None = None
 
 
 class AuctionCreateRequest(BaseModel):
     title: str = Field(max_length=200)
     description: str | None = Field(default=None, max_length=4000)
     prize_estimated_value: Decimal | None = None
-    participation_fee: Decimal = Field(ge=0)
+    # A service fee is mandatory on every auction — there is no free-entry path (every bid,
+    # not just the first, is paid for; see JoinAuctionRequest below).
+    participation_fee: Decimal = Field(gt=0)
     currency: str = Field(min_length=3, max_length=3)
     opens_at: datetime
     closes_at: datetime
@@ -74,8 +88,8 @@ class AuctionCreateRequest(BaseModel):
     max_bid: Decimal
     bid_increment: Decimal = Field(gt=0)
     bid_precision: int = Field(ge=0, le=4)
-    max_bids_per_user: int = Field(default=1, ge=1)
-    allow_multiple_bids: bool = False
+    max_bids_per_user: int = Field(default=100, ge=1)
+    allow_multiple_bids: bool = True
     allow_bid_edit: bool = False
     allow_bid_cancel: bool = False
     auto_extend_seconds: int = Field(default=0, ge=0)
@@ -93,8 +107,29 @@ class AuctionCreateRequest(BaseModel):
         return self
 
 
-class JoinAuctionResponse(BaseModel):
-    participant_id: uuid.UUID
-    status: str
-    payment_required: bool
-    checkout_url: str | None = None
+class BidBatchRequest(BaseModel):
+    """Every bid costs its own service fee — there is no free bid and no separate "join"
+    step. Submitting N amounts here pays for and places N bids in one checkout."""
+
+    amounts: list[Decimal] = Field(min_length=1, max_length=_MAX_BIDS_PER_BATCH)
+
+    @model_validator(mode="after")
+    def _validate_amounts(self) -> BidBatchRequest:
+        if len(set(self.amounts)) != len(self.amounts):
+            raise ValueError("Each bid in a batch must be a different amount")
+        return self
+
+
+class BidBatchResponse(BaseModel):
+    bid_count: int
+    service_fee: Decimal
+    total_amount: Decimal
+    currency: str
+    checkout_url: str
+
+
+class ClaimPaymentResponse(BaseModel):
+    checkout_url: str
+    amount: Decimal
+    currency: str
+    expires_at: datetime

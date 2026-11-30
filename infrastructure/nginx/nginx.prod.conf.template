@@ -21,13 +21,14 @@ http {
     limit_req_zone $binary_remote_addr zone=api_general:10m rate=20r/s;
     limit_req_zone $binary_remote_addr zone=api_login:10m rate=5r/m;
 
-    upstream backend_upstream {
-        server backend:8000;
-    }
-
-    upstream frontend_upstream {
-        server frontend:8080;
-    }
+    # Docker's embedded DNS (127.0.0.11 on a user-defined bridge network). A plain
+    # `upstream { server backend:8000; }` block resolves that hostname ONCE when nginx
+    # starts and caches the IP for the worker's lifetime — a rolling deploy that recreates
+    # the `backend` container (a new IP on the bridge network) would leave nginx proxying to
+    # the old, now-dead address until nginx itself is also restarted, surfacing as a 502 that
+    # "goes away" only after a manual nginx restart. Using this resolver with a variable in
+    # `proxy_pass` (below) instead forces periodic re-resolution, so nginx notices on its own.
+    resolver 127.0.0.11 valid=10s ipv6=off;
 
     server {
         listen 80;
@@ -46,18 +47,21 @@ http {
         # Public API — no network restriction, auth/authz happens at the application layer.
         location /api/v1/auth/login {
             limit_req zone=api_login burst=5 nodelay;
-            proxy_pass http://backend_upstream;
+            set $backend_target http://backend:8000;
+            proxy_pass $backend_target;
             include /etc/nginx/snippets/proxy-headers.conf;
         }
 
         location /api/ {
             limit_req zone=api_general burst=40 nodelay;
-            proxy_pass http://backend_upstream;
+            set $backend_target http://backend:8000;
+            proxy_pass $backend_target;
             include /etc/nginx/snippets/proxy-headers.conf;
         }
 
         location /ws/ {
-            proxy_pass http://backend_upstream;
+            set $backend_target http://backend:8000;
+            proxy_pass $backend_target;
             proxy_http_version 1.1;
             proxy_set_header Upgrade $http_upgrade;
             proxy_set_header Connection "upgrade";
@@ -72,12 +76,14 @@ http {
             __ADMIN_ALLOW_LINES__
             deny all;
 
-            proxy_pass http://backend_upstream;
+            set $backend_target http://backend:8000;
+            proxy_pass $backend_target;
             include /etc/nginx/snippets/proxy-headers.conf;
         }
 
         location / {
-            proxy_pass http://frontend_upstream;
+            set $frontend_target http://frontend:8080;
+            proxy_pass $frontend_target;
             include /etc/nginx/snippets/proxy-headers.conf;
         }
     }
@@ -96,7 +102,13 @@ http {
             __ADMIN_ALLOW_LINES__
             deny all;
 
-            proxy_pass http://backend_upstream/api/v1/admin/;
+            # Rewrite explicitly before proxying rather than relying on proxy_pass's
+            # location-prefix substitution: that substitution is only applied when
+            # proxy_pass's argument is a static URI, not when it's a variable (which dynamic
+            # resolution above requires) — an explicit rewrite is unambiguous either way.
+            rewrite ^/(.*)$ /api/v1/admin/$1 break;
+            set $backend_target http://backend:8000;
+            proxy_pass $backend_target;
             include /etc/nginx/snippets/proxy-headers.conf;
         }
     }

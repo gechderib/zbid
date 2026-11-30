@@ -1,15 +1,25 @@
 """Shared helpers for integration tests that need a real registered/logged-in user, an
-assigned role, or a quickly-created auction."""
+assigned role, a quickly-created auction, or a fake Chapa provider standing in for the real
+network calls."""
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
 import uuid
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 from sqlalchemy import select
 
 from app.db.session import AsyncSessionLocal
+from app.integrations.chapa.client import ChapaApiError
+from app.modules.payments.provider import InitializeResult, VerifyResult
 from app.modules.users.models import Role, UserRole
+
+WEBHOOK_SECRET = "test-webhook-secret"
 
 
 def unique_email() -> str:
@@ -25,7 +35,7 @@ async def assign_role(user_id: uuid.UUID, role_name: str) -> None:
 
 async def register_and_login(client, *, role: str | None = None) -> tuple[str, uuid.UUID]:
     email = unique_email()
-    password = "correct-horse-battery-staple"
+    password = "pin123"
     register_resp = await client.post(
         "/api/v1/auth/register", json={"email": email, "password": password}
     )
@@ -43,9 +53,9 @@ def auth_header(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-async def auction_payload(*, fee: str = "0", min_bid="1.00", max_bid="100.00") -> dict:
+async def auction_payload(*, fee: str = "50.00", min_bid="1.00", max_bid="100.00", **overrides) -> dict:
     now = datetime.now(UTC)
-    return {
+    payload = {
         "title": f"Test Prize {uuid.uuid4().hex[:6]}",
         "participation_fee": fee,
         "currency": "ETB",
@@ -53,11 +63,13 @@ async def auction_payload(*, fee: str = "0", min_bid="1.00", max_bid="100.00") -
         "closes_at": (now - timedelta(minutes=5)).isoformat(),
         "min_bid": min_bid,
         "max_bid": max_bid,
-        "bid_increment": "1.00",
+        "bid_increment": "0.01",
         "bid_precision": 2,
         "no_winner_policy": "LOWEST_OVERALL_BID",
         "tie_breaking_policy": "EARLIEST_SUBMISSION",
     }
+    payload.update(overrides)
+    return payload
 
 
 async def create_and_publish_auction(client, admin_token: str, **payload_overrides) -> str:
@@ -72,3 +84,97 @@ async def create_and_publish_auction(client, admin_token: str, **payload_overrid
     )
     assert publish_resp.status_code == 204
     return auction_id
+
+
+def sign_webhook(body: bytes) -> str:
+    return hmac.new(WEBHOOK_SECRET.encode(), body, hashlib.sha256).hexdigest()
+
+
+async def deliver_webhook(client, *, merchant_reference: str):
+    raw = json.dumps({"merchant_reference": merchant_reference}).encode()
+    return await client.post(
+        "/api/v1/webhooks/chapa",
+        content=raw,
+        headers={"x-chapa-signature": sign_webhook(raw), "content-type": "application/json"},
+    )
+
+
+async def pay_for_bids(client, token: str, auction_id: str, amounts: list[str], fake_provider) -> None:
+    """Submits a bid batch and immediately pays it in full via the fake provider + a real
+    webhook delivery — the sequence nearly every test needs, now that every bid (not just the
+    first) is paid for before it exists."""
+    resp = await client.post(
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": amounts},
+        headers=auth_header(token),
+    )
+    assert resp.status_code == 200, resp.text
+    merchant_reference = fake_provider.initialize_calls[-1]["merchant_reference"]
+    fake_provider.set_success(merchant_reference, amount=Decimal(resp.json()["total_amount"]))
+    webhook_resp = await deliver_webhook(client, merchant_reference=merchant_reference)
+    assert webhook_resp.status_code == 200, webhook_resp.text
+
+
+@dataclass
+class FakePaymentProvider:
+    results: dict[str, VerifyResult] = field(default_factory=dict)
+    initialize_calls: list[dict] = field(default_factory=list)
+    fail_next_initialize: str | None = None  # set to an error message to simulate a Chapa-side rejection
+
+    async def initialize(
+        self,
+        *,
+        amount,
+        currency,
+        merchant_reference,
+        customer_email,
+        customer_phone,
+        callback_url,
+        return_url,
+        title,
+        description,
+    ) -> InitializeResult:
+        self.initialize_calls.append(
+            {"amount": amount, "currency": currency, "merchant_reference": merchant_reference}
+        )
+        if self.fail_next_initialize:
+            message = self.fail_next_initialize
+            self.fail_next_initialize = None
+            # A real `ChapaApiError` (what `ChapaClient` actually raises) rather than a bare
+            # exception — FastAPI's `AppError` handler returns a clean response for this;
+            # httpx's test transport re-raises anything only caught by the generic handler.
+            raise ChapaApiError(f"Chapa initialize failed: {message}")
+        return InitializeResult(
+            checkout_url=f"https://checkout.fake/{merchant_reference}",
+            provider_reference=f"FAKE-{merchant_reference[:12]}",
+        )
+
+    async def verify(self, merchant_reference: str) -> VerifyResult:
+        return self.results.get(merchant_reference) or VerifyResult(
+            is_successful=False,
+            provider_status="PENDING",
+            amount=Decimal("0"),
+            currency="ETB",
+            merchant_reference=merchant_reference,
+            provider_reference="",
+        )
+
+    def set_success(self, merchant_reference: str, *, amount: Decimal, currency: str = "ETB") -> None:
+        self.results[merchant_reference] = VerifyResult(
+            is_successful=True,
+            provider_status="SUCCESS",
+            amount=amount,
+            currency=currency,
+            merchant_reference=merchant_reference,
+            provider_reference=f"FAKE-{merchant_reference[:12]}",
+        )
+
+    def set_failed(self, merchant_reference: str) -> None:
+        self.results[merchant_reference] = VerifyResult(
+            is_successful=False,
+            provider_status="FAILED",
+            amount=Decimal("0"),
+            currency="ETB",
+            merchant_reference=merchant_reference,
+            provider_reference="",
+        )

@@ -62,10 +62,27 @@ docker compose up --build
 
 - Frontend (via Nginx): http://localhost:8080
 - API: http://localhost:8080/api/v1
-- API docs (dev only): http://localhost:8000/docs
+- API docs (Swagger UI, dev only): http://localhost:8000/docs — only reachable on the direct
+  backend port, not through Nginx at :8080 (that catch-all route proxies to the frontend, not
+  the backend; matches `docs_url=None` in production anyway)
 - Postgres: localhost:55432 (user/pass `zbid`/`zbid`, dev only — moved off the default 5432
   to avoid colliding with a system-wide Postgres some dev machines already run)
 - Redis: localhost:56379 (dev only, same reasoning)
+
+Sample data — a few live/upcoming/completed auctions with real bids, so the UI isn't empty
+on a fresh install (idempotent, safe to re-run, never applied automatically or in production):
+
+```bash
+docker compose exec backend python -m app.db.seed_demo_data
+```
+
+Adminer (DB browser) — gated behind a Compose profile so a plain `docker compose up` never
+starts it:
+
+```bash
+docker compose --profile tools up -d adminer
+# http://localhost:8081 — System: PostgreSQL, Server: postgres, Username/Password: zbid/zbid, Database: zbid
+```
 
 Backend tests:
 

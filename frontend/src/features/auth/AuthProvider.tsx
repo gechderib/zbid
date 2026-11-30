@@ -1,10 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 
-import { setAccessToken, setSessionExpiredHandler } from "@/lib/apiClient";
+import { refreshAccessToken, setAccessToken, setSessionExpiredHandler } from "@/lib/apiClient";
 import { useTelegram } from "@/features/telegram/TelegramProvider";
 import { useAuthStore } from "@/stores/authStore";
 
-import { fetchMe, refreshSession, telegramLogin } from "./api";
+import { fetchMe, telegramLogin } from "./api";
 import { isMfaRequired } from "./types";
 
 /**
@@ -27,8 +27,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     (async () => {
       try {
-        const { access_token } = await refreshSession();
-        setAccessToken(access_token);
+        // Deduplicated (see apiClient.ts) — critical here specifically, since StrictMode
+        // runs this effect twice on mount, and two concurrent calls on the same not-yet-
+        // rotated refresh cookie would otherwise look like reuse and revoke the session.
+        await refreshAccessToken();
         setUser(await fetchMe());
         return;
       } catch {

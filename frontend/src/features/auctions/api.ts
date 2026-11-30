@@ -1,6 +1,12 @@
 import { apiClient } from "@/lib/apiClient";
 
-import type { AuctionDetail, AuctionListItem, AuctionResult, JoinAuctionResponse } from "./types";
+import type {
+  AuctionDetail,
+  AuctionListItem,
+  AuctionResult,
+  BidBatchResponse,
+  ClaimPaymentResponse,
+} from "./types";
 
 export async function listAuctions(params: {
   status?: string;
@@ -20,7 +26,12 @@ export async function getAuctionResult(id: string): Promise<AuctionResult> {
   return res.data;
 }
 
-export async function joinAuction(id: string): Promise<JoinAuctionResponse> {
-  const res = await apiClient.post<JoinAuctionResponse>(`/auctions/${id}/join`);
+export async function submitBidBatch(id: string, amounts: string[]): Promise<BidBatchResponse> {
+  const res = await apiClient.post<BidBatchResponse>(`/auctions/${id}/bids/batch`, { amounts });
+  return res.data;
+}
+
+export async function claimPrize(id: string): Promise<ClaimPaymentResponse> {
+  const res = await apiClient.post<ClaimPaymentResponse>(`/auctions/${id}/claim`);
   return res.data;
 }

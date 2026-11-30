@@ -5,35 +5,70 @@ import { loginSchema, registerSchema } from "./schemas";
 describe("registerSchema", () => {
   it("rejects mismatched passwords", () => {
     const result = registerSchema.safeParse({
-      email: "a@example.com",
-      password: "correct-horse-battery",
-      confirmPassword: "different-password",
+      phone: "911223344",
+      password: "pass12",
+      confirmPassword: "pass13",
     });
     expect(result.success).toBe(false);
   });
 
-  it("rejects passwords shorter than 10 characters", () => {
+  it("rejects passwords shorter than 6 characters", () => {
     const result = registerSchema.safeParse({
-      email: "a@example.com",
-      password: "short1",
-      confirmPassword: "short1",
+      phone: "911223344",
+      password: "abc12",
+      confirmPassword: "abc12",
     });
     expect(result.success).toBe(false);
   });
 
-  it("accepts a valid registration", () => {
+  it("rejects passwords longer than 6 characters", () => {
     const result = registerSchema.safeParse({
-      email: "a@example.com",
-      password: "correct-horse-battery",
-      confirmPassword: "correct-horse-battery",
+      phone: "911223344",
+      password: "toolong1",
+      confirmPassword: "toolong1",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects a phone number that isn't 9 digits starting with 9 or 7", () => {
+    const result = registerSchema.safeParse({
+      phone: "811223344",
+      password: "pass12",
+      confirmPassword: "pass12",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a valid registration and prepends the 251 country code", () => {
+    const result = registerSchema.safeParse({
+      phone: "911223344",
+      password: "pass12",
+      confirmPassword: "pass12",
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.phone).toBe("251911223344");
+    }
+  });
+
+  it("also accepts a 7-prefixed number", () => {
+    const result = registerSchema.safeParse({
+      phone: "711223344",
+      password: "pass12",
+      confirmPassword: "pass12",
     });
     expect(result.success).toBe(true);
   });
 });
 
 describe("loginSchema", () => {
-  it("requires a valid email", () => {
-    const result = loginSchema.safeParse({ email: "not-an-email", password: "x" });
+  it("requires a valid phone number", () => {
+    const result = loginSchema.safeParse({ phone: "x", password: "x" });
     expect(result.success).toBe(false);
+  });
+
+  it("accepts a valid phone number and password", () => {
+    const result = loginSchema.safeParse({ phone: "911223344", password: "x" });
+    expect(result.success).toBe(true);
   });
 });
