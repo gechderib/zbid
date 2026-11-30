@@ -29,6 +29,23 @@ class VerifyResult:
     provider_reference: str
 
 
+@dataclass(frozen=True)
+class PaymentMethod:
+    slug: str
+    name: str
+
+
+@dataclass(frozen=True)
+class DirectChargeResult:
+    """`auth_type` tells the caller what to do next — a USSD-style method needs the customer
+    to approve a prompt on their own phone (poll `validate_direct_charge` with no OTP); an
+    OTP-style method needs the code they were sent passed to `validate_direct_charge` once.
+    Never a final result on its own — only `validate_direct_charge`'s `VerifyResult` is."""
+
+    provider_reference: str
+    auth_type: str
+
+
 class PaymentProvider(Protocol):
     async def initialize(
         self,
@@ -45,3 +62,27 @@ class PaymentProvider(Protocol):
     ) -> InitializeResult: ...
 
     async def verify(self, merchant_reference: str) -> VerifyResult: ...
+
+    async def list_direct_charge_methods(self) -> list[PaymentMethod]:
+        """Only methods actually usable right now: direct-charge-capable and enabled for ETB
+        in Ethiopia — never a hardcoded list, since the provider can add/remove/disable these
+        independently of a deploy here."""
+        ...
+
+    async def initiate_direct_charge(
+        self,
+        *,
+        payment_method: str,
+        amount: Decimal,
+        currency: str,
+        customer_phone: str,
+        customer_email: str | None,
+        merchant_reference: str,
+        callback_url: str,
+        return_url: str,
+        idempotency_key: str,
+    ) -> DirectChargeResult: ...
+
+    async def validate_direct_charge(
+        self, *, provider_reference: str, payment_method: str, otp: str | None
+    ) -> VerifyResult: ...

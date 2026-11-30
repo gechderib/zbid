@@ -55,7 +55,11 @@ export interface BidBatchResponse {
   service_fee: string;
   total_amount: string;
   currency: string;
-  checkout_url: string;
+  internal_reference: string;
+  // Hosted checkout: redirect here. Direct charge: no redirect — `checkout_url` is null and
+  // `direct_charge_auth_type` says whether to poll (USSD) or prompt for an OTP.
+  checkout_url: string | null;
+  direct_charge_auth_type: string | null;
 }
 
 export interface ClaimPaymentResponse {

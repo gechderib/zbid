@@ -16,7 +16,12 @@ from sqlalchemy import select
 
 from app.db.session import AsyncSessionLocal
 from app.integrations.chapa.client import ChapaApiError
-from app.modules.payments.provider import InitializeResult, VerifyResult
+from app.modules.payments.provider import (
+    DirectChargeResult,
+    InitializeResult,
+    PaymentMethod,
+    VerifyResult,
+)
 from app.modules.users.models import Role, UserRole
 
 WEBHOOK_SECRET = "test-webhook-secret"
@@ -115,6 +120,35 @@ async def pay_for_bids(client, token: str, auction_id: str, amounts: list[str], 
     assert webhook_resp.status_code == 200, webhook_resp.text
 
 
+async def pay_for_bids_direct_charge(
+    client, token: str, auction_id: str, amounts: list[str], fake_provider, *, otp: str | None = None
+) -> dict:
+    """Same as `pay_for_bids`, but via direct charge (no redirect) — submits the batch with a
+    `payment_method` + `phone`, then calls the validate endpoint once to settle it, matching
+    what the frontend's poll/OTP step does. Returns the batch-submission response body."""
+    resp = await client.post(
+        f"/api/v1/auctions/{auction_id}/bids/batch",
+        json={"amounts": amounts, "payment_method": "telebirr", "phone": "251911112222"},
+        headers=auth_header(token),
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    provider_reference = fake_provider.direct_charge_calls[-1]["merchant_reference"]
+    provider_reference = f"FAKE-DC-{provider_reference[:12]}"
+    fake_provider.set_direct_charge_success(
+        provider_reference,
+        internal_reference=body["internal_reference"],
+        amount=Decimal(body["total_amount"]),
+    )
+    validate_resp = await client.post(
+        f"/api/v1/payments/{body['internal_reference']}/validate",
+        json={"otp": otp},
+        headers=auth_header(token),
+    )
+    assert validate_resp.status_code == 200, validate_resp.text
+    return body
+
+
 @dataclass
 class FakePaymentProvider:
     results: dict[str, VerifyResult] = field(default_factory=dict)
@@ -177,4 +211,76 @@ class FakePaymentProvider:
             currency="ETB",
             merchant_reference=merchant_reference,
             provider_reference="",
+        )
+
+    # ---- direct charge ----
+    direct_charge_calls: list[dict] = field(default_factory=list)
+    direct_charge_results: dict[str, VerifyResult] = field(default_factory=dict)
+    fail_next_direct_charge: str | None = None
+    next_auth_type: str = "USSD"
+
+    async def list_direct_charge_methods(self) -> list[PaymentMethod]:
+        return [
+            PaymentMethod(slug="telebirr", name="Telebirr"),
+            PaymentMethod(slug="mpesa", name="M-Pesa"),
+            PaymentMethod(slug="cbebirr", name="CBE Birr"),
+        ]
+
+    async def initiate_direct_charge(
+        self,
+        *,
+        payment_method,
+        amount,
+        currency,
+        customer_phone,
+        customer_email,
+        merchant_reference,
+        callback_url,
+        return_url,
+        idempotency_key,
+    ) -> DirectChargeResult:
+        self.direct_charge_calls.append(
+            {
+                "payment_method": payment_method,
+                "amount": amount,
+                "currency": currency,
+                "customer_phone": customer_phone,
+                "merchant_reference": merchant_reference,
+            }
+        )
+        if self.fail_next_direct_charge:
+            message = self.fail_next_direct_charge
+            self.fail_next_direct_charge = None
+            raise ChapaApiError(f"Chapa direct charge failed: {message}")
+        return DirectChargeResult(
+            provider_reference=f"FAKE-DC-{merchant_reference[:12]}", auth_type=self.next_auth_type
+        )
+
+    async def validate_direct_charge(
+        self, *, provider_reference: str, payment_method: str, otp: str | None
+    ) -> VerifyResult:
+        return self.direct_charge_results.get(provider_reference) or VerifyResult(
+            is_successful=False,
+            provider_status="PENDING",
+            amount=Decimal("0"),
+            currency="ETB",
+            merchant_reference="",
+            provider_reference=provider_reference,
+        )
+
+    def set_direct_charge_success(
+        self,
+        provider_reference: str,
+        *,
+        internal_reference: str,
+        amount: Decimal,
+        currency: str = "ETB",
+    ) -> None:
+        self.direct_charge_results[provider_reference] = VerifyResult(
+            is_successful=True,
+            provider_status="SUCCESS",
+            amount=amount,
+            currency=currency,
+            merchant_reference=internal_reference,
+            provider_reference=provider_reference,
         )

@@ -109,14 +109,22 @@ class AuctionCreateRequest(BaseModel):
 
 class BidBatchRequest(BaseModel):
     """Every bid costs its own service fee — there is no free bid and no separate "join"
-    step. Submitting N amounts here pays for and places N bids in one checkout."""
+    step. Submitting N amounts here pays for and places N bids in one checkout.
+
+    Omit `payment_method` for the old hosted-checkout redirect; set it (to a slug from
+    `GET /payments/methods`) for an in-app direct charge instead, which also requires `phone`.
+    """
 
     amounts: list[Decimal] = Field(min_length=1, max_length=_MAX_BIDS_PER_BATCH)
+    payment_method: str | None = None
+    phone: str | None = None
 
     @model_validator(mode="after")
     def _validate_amounts(self) -> BidBatchRequest:
         if len(set(self.amounts)) != len(self.amounts):
             raise ValueError("Each bid in a batch must be a different amount")
+        if self.payment_method is not None and not self.phone:
+            raise ValueError("Phone is required for a direct charge")
         return self
 
 
@@ -125,7 +133,12 @@ class BidBatchResponse(BaseModel):
     service_fee: Decimal
     total_amount: Decimal
     currency: str
-    checkout_url: str
+    internal_reference: str
+    # Hosted checkout: redirect here. Direct charge: no redirect — `checkout_url` is None and
+    # `direct_charge_auth_type` says whether to poll (USSD) or prompt for an OTP, via
+    # POST /payments/{internal_reference}/validate.
+    checkout_url: str | None = None
+    direct_charge_auth_type: str | None = None
 
 
 class ClaimPaymentResponse(BaseModel):
@@ -133,3 +146,76 @@ class ClaimPaymentResponse(BaseModel):
     amount: Decimal
     currency: str
     expires_at: datetime
+
+
+# ---- Admin ----
+
+
+class AdminAuctionListItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    slug: str
+    title: str
+    status: str
+    participation_fee: Decimal
+    currency: str
+    opens_at: datetime
+    closes_at: datetime
+    created_at: datetime
+    # Unlike the public list, this includes DRAFT auctions, so an admin can see everything
+    # that's been created, not just what's visible to customers.
+    participant_count: int
+
+
+class AdminAuctionListResponse(BaseModel):
+    items: list[AdminAuctionListItem]
+    total: int
+
+
+class AdminBidRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    amount: Decimal
+    status: str
+    submitted_at: datetime
+
+
+class AdminParticipantRead(BaseModel):
+    user_id: uuid.UUID
+    phone: str | None
+    email: str | None
+    status: str
+    joined_at: datetime
+    bids: list[AdminBidRead]
+
+
+class AdminAuctionResultRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    policy_applied: str
+    winning_bid_id: uuid.UUID | None
+    winning_amount: Decimal | None
+    qualifying_bid_count: int
+    total_bid_count: int
+    settled_at: datetime
+
+
+class AdminAuctionDetailRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    slug: str
+    title: str
+    description: str | None
+    status: str
+    participation_fee: Decimal
+    currency: str
+    prize_estimated_value: Decimal | None
+    opens_at: datetime
+    closes_at: datetime
+    created_at: datetime
+    rules: RuleSnapshotRead | None
+    result: AdminAuctionResultRead | None
+    participants: list[AdminParticipantRead]

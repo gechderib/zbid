@@ -11,10 +11,20 @@ from app.modules.payments import repository as payments_repo
 from app.modules.payments import service
 from app.modules.payments.dependencies import get_payment_provider
 from app.modules.payments.provider import PaymentProvider
-from app.modules.payments.schemas import PaymentRead
+from app.modules.payments.schemas import PaymentMethodRead, PaymentRead, ValidatePaymentRequest
 from app.modules.users.models import User
 
 router = APIRouter(tags=["payments"])
+
+
+@router.get("/payments/methods", response_model=list[PaymentMethodRead])
+async def list_payment_methods(
+    provider: PaymentProvider = Depends(get_payment_provider),
+) -> list[PaymentMethodRead]:
+    """Methods actually usable for a direct charge right now — never hardcoded, since the
+    provider can add/remove/disable these independently of a deploy here."""
+    methods = await service.list_direct_charge_methods(provider)
+    return [PaymentMethodRead(slug=m.slug, name=m.name) for m in methods]
 
 
 @router.get("/payments/{payment_id}", response_model=PaymentRead)
@@ -52,6 +62,26 @@ async def get_payment_by_reference(
     if payment.status not in service.TERMINAL_PAYMENT_STATUSES:
         payment = await service.verify_and_apply(
             session, internal_reference=payment.internal_reference, provider=provider
+        )
+    return PaymentRead.model_validate(payment)
+
+
+@router.post("/payments/{internal_reference}/validate", response_model=PaymentRead)
+async def validate_direct_charge(
+    internal_reference: str,
+    data: ValidatePaymentRequest,
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+    provider: PaymentProvider = Depends(get_payment_provider),
+) -> PaymentRead:
+    """Call with no `otp` to poll a USSD-style direct charge (has the customer approved the
+    prompt yet?), or once with the code they were sent for an OTP-style one."""
+    payment = await service.get_payment_by_reference_for_user(
+        session, internal_reference, user_id=user.id
+    )
+    if payment.status not in service.TERMINAL_PAYMENT_STATUSES:
+        payment = await service.validate_direct_charge_payment(
+            session, internal_reference=internal_reference, otp=data.otp, provider=provider
         )
     return PaymentRead.model_validate(payment)
 

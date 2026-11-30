@@ -22,15 +22,21 @@ def is_valid_ethiopian_phone(phone: str) -> bool:
     return bool(_VALID_PHONE_RE.fullmatch(phone))
 
 
+_BARE_SUBSCRIBER_RE = re.compile(r"^[79]\d{8}$")
+
+
 def normalize_ethiopian_phone(phone: str) -> str:
     """Best-effort normalization to the digits-only, country-code-prefixed form both Chapa and
-    our own `users.phone` column expect: "0911234567" / "+251911234567" / "251 91 123 4567"
-    all become "251911234567". Anything that doesn't look like an Ethiopian local or
-    already-prefixed number is returned digits-only, unchanged otherwise.
+    our own `users.phone` column expect: "0911234567" / "+251911234567" / "251 91 123 4567" /
+    the bare 9-digit subscriber number "911234567" all become "251911234567". Anything that
+    doesn't look like an Ethiopian local, bare, or already-prefixed number is returned
+    digits-only, unchanged otherwise.
     """
     digits = _NON_DIGITS.sub("", phone)
     if digits.startswith("251"):
         return digits
     if digits.startswith("0"):
         return "251" + digits[1:]
+    if _BARE_SUBSCRIBER_RE.fullmatch(digits):
+        return "251" + digits
     return digits

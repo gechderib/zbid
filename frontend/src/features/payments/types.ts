@@ -7,7 +7,14 @@ export interface Payment {
   currency: string;
   status: string;
   checkout_url: string | null;
+  payment_method: string | null;
+  direct_charge_auth_type: string | null;
   initiated_at: string;
   completed_at: string | null;
   expires_at: string;
+}
+
+export interface PaymentMethod {
+  slug: string;
+  name: string;
 }

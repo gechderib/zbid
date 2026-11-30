@@ -26,8 +26,15 @@ export async function getAuctionResult(id: string): Promise<AuctionResult> {
   return res.data;
 }
 
-export async function submitBidBatch(id: string, amounts: string[]): Promise<BidBatchResponse> {
-  const res = await apiClient.post<BidBatchResponse>(`/auctions/${id}/bids/batch`, { amounts });
+export async function submitBidBatch(
+  id: string,
+  amounts: string[],
+  directCharge?: { payment_method: string; phone: string },
+): Promise<BidBatchResponse> {
+  const res = await apiClient.post<BidBatchResponse>(`/auctions/${id}/bids/batch`, {
+    amounts,
+    ...directCharge,
+  });
   return res.data;
 }
 

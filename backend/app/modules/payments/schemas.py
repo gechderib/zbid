@@ -18,6 +18,17 @@ class PaymentRead(BaseModel):
     currency: str
     status: str
     checkout_url: str | None
+    payment_method: str | None
+    direct_charge_auth_type: str | None
     initiated_at: datetime
     completed_at: datetime | None
     expires_at: datetime
+
+
+class PaymentMethodRead(BaseModel):
+    slug: str
+    name: str
+
+
+class ValidatePaymentRequest(BaseModel):
+    otp: str | None = None

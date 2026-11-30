@@ -31,10 +31,21 @@ export function useAuctionResult(id: string | undefined, enabled: boolean) {
 export function useSubmitBidBatch(auctionId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (amounts: string[]) => submitBidBatch(auctionId, amounts),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["auction", auctionId] });
+    mutationFn: ({
+      amounts,
+      directCharge,
+    }: {
+      amounts: string[];
+      directCharge?: { payment_method: string; phone: string };
+    }) => submitBidBatch(auctionId, amounts, directCharge),
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["my-bids"] });
+      // A hosted-checkout submission redirects away before anything changes server-side, so
+      // there's nothing to refresh yet; a direct charge is only pending at this point too — the
+      // auction only actually changes once DirectChargeConfirm's validate call settles it.
+      if (result.checkout_url) {
+        queryClient.invalidateQueries({ queryKey: ["auction", auctionId] });
+      }
     },
   });
 }

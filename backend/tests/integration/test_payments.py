@@ -235,7 +235,7 @@ async def test_failed_initialize_does_not_block_the_next_attempt(client, fake_pr
         json={"amounts": ["10.00"]},
         headers=auth_header(token),
     )
-    assert failed.status_code == 502
+    assert failed.status_code == 400
 
     retry = await client.post(
         f"/api/v1/auctions/{auction_id}/bids/batch",

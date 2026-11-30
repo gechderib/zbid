@@ -6,9 +6,14 @@ import { Button } from "@/components/ui/Button";
 import { FieldError, Input, Label } from "@/components/ui/Input";
 import { useSubmitBidBatch } from "@/features/auctions/hooks";
 import type { RuleSnapshot } from "@/features/auctions/types";
+import { filterPhoneInput } from "@/features/auth/phone";
+import { DirectChargeConfirm } from "@/features/payments/components/DirectChargeConfirm";
+import { usePaymentMethods } from "@/features/payments/hooks";
 import { getApiErrorMessage } from "@/lib/apiError";
 
 import { exampleAmountFor, filterAmountInput, validateBidAmount } from "../amount";
+
+const PHONE_PATTERN = /^[79]\d{8}$/;
 
 /**
  * Every bid costs its own service fee — non-refundable, whether or not it wins — so there is
@@ -39,6 +44,36 @@ export function BidBatchForm({
   const exampleAmount = exampleAmountFor(precision);
   const fee = Number(serviceFee);
   const total = (fee * amounts.length).toFixed(2);
+
+  // Direct charge (in-app pay — pick a mobile money method, no redirect) vs. the hosted
+  // checkout redirect (default). `showMethods` lazily loads the method list only once the user
+  // opts in, so a plain page view never fires an extra request.
+  const [showMethods, setShowMethods] = useState(false);
+  const [payMethod, setPayMethod] = useState<string | null>(null);
+  const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [pendingDirectCharge, setPendingDirectCharge] = useState<{
+    reference: string;
+    authType: string | null;
+  } | null>(null);
+  const methodsQuery = usePaymentMethods(showMethods);
+
+  if (pendingDirectCharge) {
+    return (
+      <DirectChargeConfirm
+        internalReference={pendingDirectCharge.reference}
+        authType={pendingDirectCharge.authType}
+        onSettled={() => {
+          setPendingDirectCharge(null);
+          setAmounts([""]);
+          setErrors([null]);
+          setPayMethod(null);
+          setPhone("");
+        }}
+        onCancel={() => setPendingDirectCharge(null)}
+      />
+    );
+  }
 
   if (remaining <= 0) {
     return (
@@ -85,8 +120,25 @@ export function BidBatchForm({
     setErrors(nextErrors);
     if (nextErrors.some(Boolean)) return;
 
-    const result = await mutation.mutateAsync(amounts);
-    window.location.href = result.checkout_url;
+    if (payMethod) {
+      if (!PHONE_PATTERN.test(phone)) {
+        setPhoneError("Enter a 9-digit number starting with 9 or 7");
+        return;
+      }
+      setPhoneError(null);
+      const result = await mutation.mutateAsync({
+        amounts,
+        directCharge: { payment_method: payMethod, phone: `251${phone}` },
+      });
+      setPendingDirectCharge({
+        reference: result.internal_reference,
+        authType: result.direct_charge_auth_type,
+      });
+      return;
+    }
+
+    const result = await mutation.mutateAsync({ amounts });
+    window.location.href = result.checkout_url as string;
   }
 
   return (
@@ -157,6 +209,80 @@ export function BidBatchForm({
           {total} {currency}
         </span>
       </div>
+
+      {!showMethods && (
+        <button
+          type="button"
+          onClick={() => setShowMethods(true)}
+          className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+        >
+          Pay instantly with Telebirr, M-Pesa or CBE Birr — no redirect
+        </button>
+      )}
+
+      {showMethods && (
+        <div className="space-y-2.5 rounded-xl border border-cream-300 p-3">
+          <div className="flex items-center justify-between">
+            <Label className="mb-0">Pay with</Label>
+            <button
+              type="button"
+              onClick={() => {
+                setShowMethods(false);
+                setPayMethod(null);
+                setPhoneError(null);
+              }}
+              className="text-xs font-semibold text-ink-500 hover:text-ink-700"
+            >
+              Use redirect checkout instead
+            </button>
+          </div>
+
+          {methodsQuery.isLoading && <p className="text-sm text-ink-400">Loading methods…</p>}
+
+          {methodsQuery.data && (
+            <div className="flex flex-wrap gap-2">
+              {methodsQuery.data.map((method) => (
+                <button
+                  key={method.slug}
+                  type="button"
+                  onClick={() => setPayMethod(method.slug)}
+                  className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                    payMethod === method.slug
+                      ? "border-brand-500 bg-brand-50 text-brand-700"
+                      : "border-cream-400 bg-white text-ink-600 hover:border-brand-300"
+                  }`}
+                >
+                  {method.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {payMethod && (
+            <div>
+              <Label htmlFor="direct-charge-phone">Phone number</Label>
+              <div className="flex items-stretch gap-2">
+                <span className="flex shrink-0 items-center rounded-xl border border-cream-400 bg-cream-200 px-3 text-sm font-semibold text-ink-700">
+                  +251
+                </span>
+                <Input
+                  id="direct-charge-phone"
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="911234567"
+                  className="flex-1"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(filterPhoneInput(e.target.value));
+                    if (phoneError) setPhoneError(null);
+                  }}
+                />
+              </div>
+              <FieldError>{phoneError ?? undefined}</FieldError>
+            </div>
+          )}
+        </div>
+      )}
 
       <Button type="submit" isLoading={mutation.isPending} size="lg" className="w-full">
         Pay {total} {currency} &amp; bid

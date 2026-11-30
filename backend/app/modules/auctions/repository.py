@@ -13,6 +13,8 @@ from app.modules.auctions.models import (
     AuctionResult,
     AuctionRuleSnapshot,
 )
+from app.modules.bidding.models import Bid
+from app.modules.users.models import User
 
 
 async def get_by_id(session: AsyncSession, auction_id: uuid.UUID) -> Auction | None:
@@ -47,6 +49,80 @@ async def list_auctions(
     if search:
         stmt = stmt.where(Auction.title.ilike(f"%{search}%"))
     return list((await session.execute(stmt)).scalars().all())
+
+
+async def list_admin_auctions(
+    session: AsyncSession,
+    *,
+    status: str | None,
+    search: str | None,
+    limit: int,
+    offset: int,
+) -> tuple[list[tuple[Auction, int]], int]:
+    """Unlike `list_auctions`/`list_public_auctions`, this includes DRAFT auctions — an admin
+    needs to see everything that's been created, not just what customers can see — and pairs
+    each one with its own participant count in a single query rather than N+1 round trips."""
+    filters = []
+    if status:
+        filters.append(Auction.status == status)
+    if search:
+        filters.append(Auction.title.ilike(f"%{search}%"))
+
+    count_stmt = select(func.count()).select_from(Auction)
+    for f in filters:
+        count_stmt = count_stmt.where(f)
+    total = (await session.execute(count_stmt)).scalar_one()
+
+    participant_count_subq = (
+        select(func.count())
+        .select_from(AuctionParticipant)
+        .where(
+            AuctionParticipant.auction_id == Auction.id,
+            AuctionParticipant.status == "ELIGIBLE",
+        )
+        .correlate(Auction)
+        .scalar_subquery()
+    )
+    stmt = (
+        select(Auction, participant_count_subq)
+        .order_by(Auction.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    for f in filters:
+        stmt = stmt.where(f)
+    rows = (await session.execute(stmt)).all()
+    return [(auction, count) for auction, count in rows], total
+
+
+async def list_participants_with_bids(
+    session: AsyncSession, auction_id: uuid.UUID
+) -> list[tuple[AuctionParticipant, User, list[Bid]]]:
+    """Admin auction detail's participant+bid table — joins the user in so an admin sees a
+    phone/email, not just a bare user id, and groups every bid (not only ACTIVE ones) by
+    participant so superseded/cancelled bids remain visible for support/audit purposes."""
+    participants_stmt = (
+        select(AuctionParticipant, User)
+        .join(User, AuctionParticipant.user_id == User.id)
+        .where(AuctionParticipant.auction_id == auction_id)
+        .order_by(AuctionParticipant.joined_at.asc())
+    )
+    participant_rows = (await session.execute(participants_stmt)).all()
+
+    bids_stmt = (
+        select(Bid)
+        .where(Bid.auction_id == auction_id)
+        .order_by(Bid.submitted_at.asc())
+    )
+    bids = (await session.execute(bids_stmt)).scalars().all()
+    bids_by_participant: dict[uuid.UUID, list[Bid]] = {}
+    for bid in bids:
+        bids_by_participant.setdefault(bid.participant_id, []).append(bid)
+
+    return [
+        (participant, user, bids_by_participant.get(participant.id, []))
+        for participant, user in participant_rows
+    ]
 
 
 async def count_participants(session: AsyncSession, auction_id: uuid.UUID) -> int:

@@ -1,5 +1,8 @@
 import { createBrowserRouter } from "react-router-dom";
 
+import { AdminAuctionCreatePage } from "@/features/admin/pages/AdminAuctionCreatePage";
+import { AdminAuctionDetailPage } from "@/features/admin/pages/AdminAuctionDetailPage";
+import { AdminAuctionsPage } from "@/features/admin/pages/AdminAuctionsPage";
 import { AdminDashboardPage } from "@/features/admin/pages/AdminDashboardPage";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { RegisterPage } from "@/features/auth/pages/RegisterPage";
@@ -16,6 +19,7 @@ import { ProfilePage } from "@/features/profile/pages/ProfilePage";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { MainLayout } from "@/layouts/MainLayout";
 
+import { AdminRoute } from "./AdminRoute";
 import { NotFoundPage } from "./NotFoundPage";
 import { ProtectedRoute } from "./ProtectedRoute";
 
@@ -45,8 +49,18 @@ export const router = createBrowserRouter([
   },
   {
     path: "/admin",
-    element: <AdminLayout />,
-    children: [{ path: "dashboard", element: <AdminDashboardPage /> }],
+    element: <AdminRoute />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          { path: "dashboard", element: <AdminDashboardPage /> },
+          { path: "auctions", element: <AdminAuctionsPage /> },
+          { path: "auctions/new", element: <AdminAuctionCreatePage /> },
+          { path: "auctions/:auctionId", element: <AdminAuctionDetailPage /> },
+        ],
+      },
+    ],
   },
   { path: "*", element: <NotFoundPage /> },
 ]);

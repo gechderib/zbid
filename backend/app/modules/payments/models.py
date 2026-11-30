@@ -55,6 +55,13 @@ class Payment(Base, UUIDPrimaryKeyMixin):
     # `_grant_bid_fee`). Every bid costs its own service fee, so there is no "free" bid path;
     # this is how a batch of N bids paid for in one checkout gets created atomically on success.
     pending_bid_amounts: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # Direct-charge-only fields (null for a hosted-checkout payment, i.e. one with
+    # `checkout_url` set). `payment_method` is the Chapa wallet slug ("telebirr", "mpesa", ...)
+    # — required again on every `validate_direct_charge` call, so it has to be persisted, not
+    # just used once at initiate time. `direct_charge_auth_type` ("USSD" vs OTP-style) tells
+    # the frontend whether to poll or prompt for a code.
+    payment_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    direct_charge_auth_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class PaymentEvent(Base, UUIDPrimaryKeyMixin):

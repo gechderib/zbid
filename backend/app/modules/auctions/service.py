@@ -24,6 +24,12 @@ from app.modules.admin.audit import write_audit_log
 from app.modules.auctions import repository as auctions_repo
 from app.modules.auctions.models import Auction, AuctionRuleSnapshot
 from app.modules.auctions.schemas import (
+    AdminAuctionDetailRead,
+    AdminAuctionListItem,
+    AdminAuctionListResponse,
+    AdminAuctionResultRead,
+    AdminBidRead,
+    AdminParticipantRead,
     AuctionCreateRequest,
     AuctionDetailRead,
     AuctionListItem,
@@ -207,15 +213,28 @@ async def submit_bid_batch(
             f"(limit {effective_max} per person)"
         )
 
-    payment = await payments_service.initiate_bid_fee_payment(
-        session,
-        user=user,
-        auction=auction,
-        amounts=data.amounts,
-        provider=provider,
-        settings=get_settings(),
-    )
-    assert payment.checkout_url is not None
+    settings = get_settings()
+    if data.payment_method is not None:
+        assert data.phone is not None  # enforced by BidBatchRequest's own validator
+        payment = await payments_service.initiate_bid_fee_direct_charge(
+            session,
+            user=user,
+            auction=auction,
+            amounts=data.amounts,
+            payment_method=data.payment_method,
+            customer_phone=data.phone,
+            provider=provider,
+            settings=settings,
+        )
+    else:
+        payment = await payments_service.initiate_bid_fee_payment(
+            session,
+            user=user,
+            auction=auction,
+            amounts=data.amounts,
+            provider=provider,
+            settings=settings,
+        )
     # When this resumed an earlier, still-payable attempt instead of charging again, reflect
     # *that* payment's actual bid count/total — not the (never charged) amounts just submitted.
     bid_count = len(payment.pending_bid_amounts) if payment.pending_bid_amounts else len(data.amounts)
@@ -224,7 +243,9 @@ async def submit_bid_batch(
         service_fee=auction.participation_fee,
         total_amount=payment.amount,
         currency=payment.currency,
+        internal_reference=payment.internal_reference,
         checkout_url=payment.checkout_url,
+        direct_charge_auth_type=payment.direct_charge_auth_type,
     )
 
 
@@ -359,4 +380,75 @@ async def get_auction_result(
         i_am_the_winner=i_am_winner,
         claim_payment_status=claim_payment_status,
         claim_deadline=claim_deadline,
+    )
+
+
+# ---- Admin ----
+
+
+async def list_admin_auctions(
+    session: AsyncSession, *, status: str | None, search: str | None, limit: int, offset: int
+) -> AdminAuctionListResponse:
+    """Unlike the public listing, this includes DRAFT auctions — an admin needs to see
+    everything that exists, not just what's published."""
+    rows, total = await auctions_repo.list_admin_auctions(
+        session, status=status, search=search, limit=limit, offset=offset
+    )
+    items = [
+        AdminAuctionListItem(
+            id=auction.id,
+            slug=auction.slug,
+            title=auction.title,
+            status=auction.status,
+            participation_fee=auction.participation_fee,
+            currency=auction.currency,
+            opens_at=auction.opens_at,
+            closes_at=auction.closes_at,
+            created_at=auction.created_at,
+            participant_count=count,
+        )
+        for auction, count in rows
+    ]
+    return AdminAuctionListResponse(items=items, total=total)
+
+
+async def get_admin_auction_detail(
+    session: AsyncSession, auction_id: uuid.UUID
+) -> AdminAuctionDetailRead:
+    auction = await auctions_repo.get_by_id(session, auction_id)
+    if auction is None:
+        raise NotFoundError("Auction not found")
+
+    participant_rows = await auctions_repo.list_participants_with_bids(session, auction_id)
+    participants = [
+        AdminParticipantRead(
+            user_id=user.id,
+            phone=user.phone,
+            email=user.email,
+            status=participant.status,
+            joined_at=participant.joined_at,
+            bids=[AdminBidRead.model_validate(bid) for bid in bids],
+        )
+        for participant, user, bids in participant_rows
+    ]
+
+    result = await auctions_repo.get_result(session, auction_id)
+
+    return AdminAuctionDetailRead(
+        id=auction.id,
+        slug=auction.slug,
+        title=auction.title,
+        description=auction.description,
+        status=auction.status,
+        participation_fee=auction.participation_fee,
+        currency=auction.currency,
+        prize_estimated_value=auction.prize_estimated_value,
+        opens_at=auction.opens_at,
+        closes_at=auction.closes_at,
+        created_at=auction.created_at,
+        rules=RuleSnapshotRead.model_validate(auction.rule_snapshot)
+        if auction.rule_snapshot
+        else None,
+        result=AdminAuctionResultRead.model_validate(result) if result else None,
+        participants=participants,
     )

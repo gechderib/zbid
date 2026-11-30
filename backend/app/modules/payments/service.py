@@ -31,15 +31,66 @@ from app.modules.auctions.models import Auction, AuctionParticipant, AuctionResu
 from app.modules.bidding.service import _place_bid
 from app.modules.payments import repository as payments_repo
 from app.modules.payments.models import FinancialLedgerEntry, Payment
-from app.modules.payments.provider import PaymentProvider
+from app.modules.payments.provider import PaymentMethod, PaymentProvider, VerifyResult
 from app.modules.users.models import User
 
 _PAYMENT_EXPIRY_MINUTES = 30
 TERMINAL_PAYMENT_STATUSES = {"SUCCESS", "FAILED", "CANCELLED", "EXPIRED", "REFUNDED"}
 
 
+async def list_direct_charge_methods(provider: PaymentProvider) -> list[PaymentMethod]:
+    return await provider.list_direct_charge_methods()
+
+
 def _generate_internal_reference() -> str:
-    return f"zbid_{secrets.token_urlsafe(24)}"
+    # <=20 chars: direct charge's `merchant_reference` is capped at 20 by Chapa
+    # (docs.chapa.global/docs/v2/direct-charge/initiate-payment), and this is sent as exactly
+    # that for every provider call — hosted checkout and direct charge alike — so it has to
+    # fit the tighter of the two limits even though only direct charge enforces it.
+    return f"zb{secrets.token_urlsafe(12)}"
+
+
+async def _resolve_existing_bid_fee_payment(
+    session: AsyncSession, *, user: User, auction: Auction, payment_method: str | None
+) -> Payment | None:
+    """Shared by both the hosted-checkout and direct-charge initiation paths. Returns a
+    still-usable payment to resume (e.g. the user's own retry, or a response that never made
+    it back to the client — never charge twice for one logical attempt), or `None` once any
+    dead attempt (the provider call never actually completed — e.g. Chapa rejected the
+    request) has been marked FAILED so it can't block a fresh one.
+
+    `payment_method` is `None` for a hosted-checkout request, or the slug for a direct-charge
+    one — this must match the existing payment's own `payment_method`, or it's a genuinely
+    different payment attempt (different method, or hosted vs. direct charge) that just happens
+    to share the same user+auction, not a retry of this one. A real provider call may already
+    be in flight for it, so it's surfaced as a conflict rather than silently handed back (wrong
+    kind entirely) or silently superseded (could double-charge if that other attempt also
+    succeeds)."""
+    existing_stmt = select(Payment).where(
+        Payment.user_id == user.id,
+        Payment.purpose == "BID_FEE",
+        Payment.purpose_ref_id == str(auction.id),
+        Payment.status.in_(["CREATED", "PENDING", "PROCESSING"]),
+    )
+    existing = (await session.execute(existing_stmt)).scalar_one_or_none()
+    if existing is None:
+        return None
+    if existing.provider_reference:
+        if existing.payment_method != payment_method:
+            raise ConflictError(
+                "You already have a payment in progress for this draw with a different "
+                "payment method. Wait for it to complete or expire before trying another."
+            )
+        return existing
+    existing.status = "FAILED"
+    existing.completed_at = datetime.now(UTC)
+    await payments_repo.record_payment_event(
+        session,
+        payment_id=existing.id,
+        event_type="STATE_CHANGED",
+        raw_payload={"to_status": "FAILED", "reason": "superseded_by_retry"},
+    )
+    return None
 
 
 async def initiate_bid_fee_payment(
@@ -56,30 +107,11 @@ async def initiate_bid_fee_payment(
     "join" fee. The bids themselves are only created once this payment is confirmed
     (`_grant_bid_fee`, below) — never at request time.
     """
-    existing_stmt = select(Payment).where(
-        Payment.user_id == user.id,
-        Payment.purpose == "BID_FEE",
-        Payment.purpose_ref_id == str(auction.id),
-        Payment.status.in_(["CREATED", "PENDING", "PROCESSING"]),
+    existing = await _resolve_existing_bid_fee_payment(
+        session, user=user, auction=auction, payment_method=None
     )
-    existing = (await session.execute(existing_stmt)).scalar_one_or_none()
     if existing is not None:
-        if existing.checkout_url:
-            # A real, still-payable checkout from an earlier attempt (e.g. the user's own
-            # retry, or a response that never made it back to the client) — resume it rather
-            # than block, and never charge twice for one logical attempt.
-            return existing
-        # `checkout_url` was never set, which only happens when the provider call itself
-        # never completed (e.g. Chapa rejected the request, or the connection dropped before
-        # it returned) — this attempt is already dead and must not block a fresh one.
-        existing.status = "FAILED"
-        existing.completed_at = datetime.now(UTC)
-        await payments_repo.record_payment_event(
-            session,
-            payment_id=existing.id,
-            event_type="STATE_CHANGED",
-            raw_payload={"to_status": "FAILED", "reason": "superseded_by_retry"},
-        )
+        return existing
 
     total_amount = auction.participation_fee * len(amounts)
     internal_reference = _generate_internal_reference()
@@ -124,6 +156,85 @@ async def initiate_bid_fee_payment(
 
     payment.checkout_url = result.checkout_url
     payment.provider_reference = result.provider_reference
+    payment.status = "PENDING"
+    await payments_repo.record_payment_event(
+        session,
+        payment_id=payment.id,
+        event_type="STATE_CHANGED",
+        raw_payload={"to_status": "PENDING"},
+    )
+    await session.commit()
+    return payment
+
+
+async def initiate_bid_fee_direct_charge(
+    session: AsyncSession,
+    *,
+    user: User,
+    auction: Auction,
+    amounts: list[Decimal],
+    payment_method: str,
+    customer_phone: str,
+    provider: PaymentProvider,
+    settings: Settings,
+) -> Payment:
+    """Direct charge (docs.chapa.global/docs/v2/direct-charge/initiate-payment) — pays in app,
+    with no redirect to a hosted page. The returned payment has no `checkout_url`; the caller
+    uses `direct_charge_auth_type` instead to decide whether to poll
+    `validate_direct_charge_payment` (a USSD-style method) or prompt for an OTP first."""
+    existing = await _resolve_existing_bid_fee_payment(
+        session, user=user, auction=auction, payment_method=payment_method
+    )
+    if existing is not None:
+        return existing
+
+    total_amount = auction.participation_fee * len(amounts)
+    internal_reference = _generate_internal_reference()
+    payment = await payments_repo.create_payment(
+        session,
+        user_id=user.id,
+        purpose="BID_FEE",
+        purpose_ref_id=str(auction.id),
+        amount=total_amount,
+        currency=auction.currency,
+        internal_reference=internal_reference,
+        expires_at=datetime.now(UTC) + timedelta(minutes=_PAYMENT_EXPIRY_MINUTES),
+    )
+    payment.pending_bid_amounts = [str(a) for a in amounts]
+    payment.payment_method = payment_method
+    await payments_repo.record_payment_event(
+        session,
+        payment_id=payment.id,
+        event_type="INITIALIZED",
+        raw_payload={"payment_method": payment_method},
+    )
+
+    try:
+        result = await provider.initiate_direct_charge(
+            payment_method=payment_method,
+            amount=total_amount,
+            currency=auction.currency,
+            customer_phone=normalize_ethiopian_phone(customer_phone),
+            customer_email=user.email,
+            merchant_reference=internal_reference,
+            callback_url=f"{settings.api_base_url}/webhooks/chapa",
+            return_url=f"{settings.app_url}/payments/{internal_reference}/result",
+            idempotency_key=internal_reference,
+        )
+    except Exception as exc:
+        payment.status = "FAILED"
+        payment.completed_at = datetime.now(UTC)
+        await payments_repo.record_payment_event(
+            session,
+            payment_id=payment.id,
+            event_type="INITIALIZE_FAILED",
+            raw_payload={"error": str(exc)},
+        )
+        await session.commit()
+        raise
+
+    payment.provider_reference = result.provider_reference
+    payment.direct_charge_auth_type = result.auth_type
     payment.status = "PENDING"
     await payments_repo.record_payment_event(
         session,
@@ -275,23 +386,11 @@ async def _grant_claim(session: AsyncSession, payment: Payment) -> None:
     )
 
 
-async def verify_and_apply(
-    session: AsyncSession, *, internal_reference: str, provider: PaymentProvider
-) -> Payment:
-    """Authoritative verification path (docs/payment-flow.md §5-6). Locks the payment row
-    first so concurrent callers (webhook + return_url poll) can't race each other into double
-    -crediting; re-checks terminal status under the lock before doing anything else."""
-    stmt = (
-        select(Payment).where(Payment.internal_reference == internal_reference).with_for_update()
-    )
-    payment = (await session.execute(stmt)).scalar_one_or_none()
-    if payment is None:
-        raise NotFoundError("Payment not found")
-
-    if payment.status in TERMINAL_PAYMENT_STATUSES:
-        return payment
-
-    result = await provider.verify(internal_reference)
+async def _apply_verify_result(session: AsyncSession, payment: Payment, result: VerifyResult) -> Payment:
+    """The one place a `VerifyResult` (from `verify()`, `validate_direct_charge()` — anywhere)
+    actually gets turned into a payment-state change and a grant — shared by `verify_and_apply`
+    and `validate_direct_charge_payment` so neither can disagree about what a given result
+    means (docs/payment-flow.md §6). Caller must already hold the payment row's lock."""
     await payments_repo.record_payment_event(
         session,
         payment_id=payment.id,
@@ -343,6 +442,53 @@ async def verify_and_apply(
 
     await session.commit()
     return payment
+
+
+async def verify_and_apply(
+    session: AsyncSession, *, internal_reference: str, provider: PaymentProvider
+) -> Payment:
+    """Authoritative verification path (docs/payment-flow.md §5-6) for a hosted-checkout
+    payment — the webhook and the return_url poll both call this. Locks the payment row first
+    so concurrent callers can't race each other into double-crediting; re-checks terminal
+    status under the lock before doing anything else."""
+    stmt = (
+        select(Payment).where(Payment.internal_reference == internal_reference).with_for_update()
+    )
+    payment = (await session.execute(stmt)).scalar_one_or_none()
+    if payment is None:
+        raise NotFoundError("Payment not found")
+
+    if payment.status in TERMINAL_PAYMENT_STATUSES:
+        return payment
+
+    result = await provider.verify(internal_reference)
+    return await _apply_verify_result(session, payment, result)
+
+
+async def validate_direct_charge_payment(
+    session: AsyncSession, *, internal_reference: str, otp: str | None, provider: PaymentProvider
+) -> Payment:
+    """The direct-charge counterpart to `verify_and_apply` — call with no `otp` to poll a
+    USSD-style method (has the customer approved the prompt yet?), or once with the code they
+    were sent for an OTP-style method. Same locking/idempotency guarantees as above."""
+    stmt = (
+        select(Payment).where(Payment.internal_reference == internal_reference).with_for_update()
+    )
+    payment = (await session.execute(stmt)).scalar_one_or_none()
+    if payment is None:
+        raise NotFoundError("Payment not found")
+    if payment.payment_method is None or payment.provider_reference is None:
+        raise ConflictError("This payment was not started as a direct charge")
+
+    if payment.status in TERMINAL_PAYMENT_STATUSES:
+        return payment
+
+    result = await provider.validate_direct_charge(
+        provider_reference=payment.provider_reference,
+        payment_method=payment.payment_method,
+        otp=otp,
+    )
+    return await _apply_verify_result(session, payment, result)
 
 
 async def get_payment_for_user(

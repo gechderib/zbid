@@ -8,7 +8,13 @@ from app.integrations.chapa.client import (
     from_chapa_minor_units,
     to_chapa_minor_units,
 )
-from app.modules.payments.provider import InitializeResult, PaymentProvider, VerifyResult
+from app.modules.payments.provider import (
+    DirectChargeResult,
+    InitializeResult,
+    PaymentMethod,
+    PaymentProvider,
+    VerifyResult,
+)
 
 
 class ChapaPaymentProvider(PaymentProvider):
@@ -47,6 +53,58 @@ class ChapaPaymentProvider(PaymentProvider):
 
     async def verify(self, merchant_reference: str) -> VerifyResult:
         response = await self._client.verify_transaction(merchant_reference)
+        currency = response.currency or "ETB"
+        return VerifyResult(
+            is_successful=response.status == "SUCCESS",
+            provider_status=response.status,
+            amount=from_chapa_minor_units(response.amount_minor_units, currency),
+            currency=currency,
+            merchant_reference=response.merchant_reference,
+            provider_reference=response.chapa_reference,
+        )
+
+    async def list_direct_charge_methods(self) -> list[PaymentMethod]:
+        methods = await self._client.get_payment_methods()
+        return [
+            PaymentMethod(slug=m.slug, name=m.name)
+            for m in methods
+            if m.can_process_direct_charge and m.slug != "test"
+        ]
+
+    async def initiate_direct_charge(
+        self,
+        *,
+        payment_method: str,
+        amount: Decimal,
+        currency: str,
+        customer_phone: str,
+        customer_email: str | None,
+        merchant_reference: str,
+        callback_url: str,
+        return_url: str,
+        idempotency_key: str,
+    ) -> DirectChargeResult:
+        response = await self._client.initiate_direct_charge(
+            payment_method=payment_method,
+            amount_minor_units=to_chapa_minor_units(amount, currency),
+            currency=currency,
+            customer_phone=customer_phone,
+            customer_email=customer_email,
+            merchant_reference=merchant_reference,
+            callback_url=callback_url,
+            return_url=return_url,
+            idempotency_key=idempotency_key,
+        )
+        return DirectChargeResult(
+            provider_reference=response.chapa_reference, auth_type=response.auth_type
+        )
+
+    async def validate_direct_charge(
+        self, *, provider_reference: str, payment_method: str, otp: str | None
+    ) -> VerifyResult:
+        response = await self._client.validate_direct_charge(
+            chapa_reference=provider_reference, payment_method=payment_method, otp=otp
+        )
         currency = response.currency or "ETB"
         return VerifyResult(
             is_successful=response.status == "SUCCESS",

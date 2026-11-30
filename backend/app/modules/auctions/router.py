@@ -11,6 +11,8 @@ from app.core.permissions import AUCTION_CANCEL, AUCTION_CREATE, AUCTION_PUBLISH
 from app.db.session import get_db_session
 from app.modules.auctions import service
 from app.modules.auctions.schemas import (
+    AdminAuctionDetailRead,
+    AdminAuctionListResponse,
     AuctionCreateRequest,
     AuctionDetailRead,
     AuctionListItem,
@@ -95,6 +97,32 @@ async def claim_prize(
 
 
 # ---- Admin (require_permission enforces RBAC + MFA — docs/security.md §3) ----
+
+
+@admin_router.get("", response_model=AdminAuctionListResponse)
+async def list_admin_auctions(
+    principal: CurrentPrincipal = Depends(require_permission(AUCTION_UPDATE)),
+    session: AsyncSession = Depends(get_db_session),
+    status: str | None = None,
+    search: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> AdminAuctionListResponse:
+    """Unlike `GET /auctions`, this includes DRAFT auctions — an admin needs to see
+    everything that's been created, not just what's publicly visible."""
+    capped_limit = min(limit, 100)
+    return await service.list_admin_auctions(
+        session, status=status, search=search, limit=capped_limit, offset=offset
+    )
+
+
+@admin_router.get("/{auction_id}", response_model=AdminAuctionDetailRead)
+async def get_admin_auction_detail(
+    auction_id: uuid.UUID,
+    principal: CurrentPrincipal = Depends(require_permission(AUCTION_UPDATE)),
+    session: AsyncSession = Depends(get_db_session),
+) -> AdminAuctionDetailRead:
+    return await service.get_admin_auction_detail(session, auction_id)
 
 
 @admin_router.post("", status_code=201)
