@@ -1,13 +1,16 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { LogOut, ShieldCheck, ShieldOff } from "lucide-react";
 import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Input, Label } from "@/components/ui/Input";
-import { logout as logoutRequest, updateMe } from "@/features/auth/api";
+import { FieldError, Input, Label, PasswordInput } from "@/components/ui/Input";
+import { logout as logoutRequest, setPassword, updateMe } from "@/features/auth/api";
+import { setPasswordSchema, type SetPasswordFormValues } from "@/features/auth/schemas";
 import { setAccessToken } from "@/lib/apiClient";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { useAuthStore } from "@/stores/authStore";
@@ -20,8 +23,23 @@ export function ProfilePage() {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [passwordServerError, setPasswordServerError] = useState<string | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
+  const passwordForm = useForm<SetPasswordFormValues>({ resolver: zodResolver(setPasswordSchema) });
 
   if (!user) return null;
+
+  async function handleSetPassword(values: SetPasswordFormValues) {
+    setPasswordServerError(null);
+    try {
+      await setPassword(values.password);
+      setUser(user ? { ...user, has_password: true } : null);
+      setPasswordSaved(true);
+      passwordForm.reset();
+    } catch (err) {
+      setPasswordServerError(getApiErrorMessage(err, "Couldn't set your password."));
+    }
+  }
 
   const identifier = user.phone ?? user.email ?? "zbid user";
   const initial = identifier.charAt(0).toUpperCase();
@@ -103,6 +121,50 @@ export function ProfilePage() {
           </div>
         </CardContent>
       </Card>
+
+      {!user.has_password && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Add a password</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-ink-500">
+              You signed in through Telegram, so you don't have a password yet. Add one to also
+              log in through the website with your phone number.
+            </p>
+            {passwordSaved && <Alert variant="success">Password set.</Alert>}
+            {passwordServerError && <Alert variant="error">{passwordServerError}</Alert>}
+            <form
+              onSubmit={passwordForm.handleSubmit(handleSetPassword)}
+              className="space-y-3"
+            >
+              <div>
+                <Label htmlFor="new-password">Password</Label>
+                <PasswordInput
+                  id="new-password"
+                  autoComplete="new-password"
+                  maxLength={15}
+                  {...passwordForm.register("password")}
+                />
+                <FieldError>{passwordForm.formState.errors.password?.message}</FieldError>
+              </div>
+              <div>
+                <Label htmlFor="confirm-new-password">Confirm password</Label>
+                <PasswordInput
+                  id="confirm-new-password"
+                  autoComplete="new-password"
+                  maxLength={15}
+                  {...passwordForm.register("confirmPassword")}
+                />
+                <FieldError>{passwordForm.formState.errors.confirmPassword?.message}</FieldError>
+              </div>
+              <Button type="submit" isLoading={passwordForm.formState.isSubmitting}>
+                Set password
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <CardHeader>

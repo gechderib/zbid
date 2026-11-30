@@ -65,3 +65,7 @@ export async function telegramLogin(initData: string): Promise<TokenResponse | M
 export async function linkTelegram(initData: string): Promise<void> {
   await apiClient.post("/me/telegram/link", { init_data: initData });
 }
+
+export async function setPassword(password: string): Promise<void> {
+  await apiClient.post("/me/password", { password });
+}

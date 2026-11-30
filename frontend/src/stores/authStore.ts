@@ -6,6 +6,7 @@ export interface CurrentUser {
   phone: string | null;
   status: string;
   mfa_enabled: boolean;
+  has_password: boolean;
   roles: string[];
 }
 

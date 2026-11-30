@@ -1,11 +1,11 @@
-"""Phone number normalization for anything sent to a third party that expects E.164-ish
-digits (currently: Chapa's `customer.phone_number`) — never for display, storage, or login,
-which all keep the user's own local-format input (docs/auction-rules.md has no opinion on
-phone format; this is purely a payments-integration concern).
+"""Phone number normalization to the digits-only, country-code-prefixed form used both for
+anything sent to Chapa (`customer.phone_number`) and for matching a Telegram-shared contact
+against our own stored "251XXXXXXXXX" format (modules/telegram/service.py) — never for
+display, which keeps whatever the user's own input looked like.
 
-Real bug this fixes: Chapa rejected every Ethiopian local-format number (e.g. "0911234567")
-with "phone number is not valid for country code 251", because we were passing it through
-unchanged — Chapa wants the country code, not the local leading zero.
+Real bug this originally fixed: Chapa rejected every Ethiopian local-format number (e.g.
+"0911234567") with "phone number is not valid for country code 251", because we were passing
+it through unchanged — Chapa wants the country code, not the local leading zero.
 """
 
 from __future__ import annotations
@@ -13,14 +13,20 @@ from __future__ import annotations
 import re
 
 _NON_DIGITS = re.compile(r"[^\d]")
+# The one format we ever store or accept: country code 251 + a 9-digit subscriber number
+# starting with 9 (standard mobile) or 7 (the newer range) — e.g. "251911234567".
+_VALID_PHONE_RE = re.compile(r"^251[79]\d{8}$")
 
 
-def to_chapa_phone(phone: str) -> str:
-    """Best-effort normalization to the digits-only, country-code-prefixed form Chapa expects
-    for Ethiopian numbers: "0911234567" / "+251911234567" / "251 91 123 4567" all become
-    "251911234567". Anything that doesn't look like an Ethiopian local or already-prefixed
-    number is returned digits-only, unchanged otherwise — Chapa's own validation is still the
-    final word, this just stops the single most common case from failing outright.
+def is_valid_ethiopian_phone(phone: str) -> bool:
+    return bool(_VALID_PHONE_RE.fullmatch(phone))
+
+
+def normalize_ethiopian_phone(phone: str) -> str:
+    """Best-effort normalization to the digits-only, country-code-prefixed form both Chapa and
+    our own `users.phone` column expect: "0911234567" / "+251911234567" / "251 91 123 4567"
+    all become "251911234567". Anything that doesn't look like an Ethiopian local or
+    already-prefixed number is returned digits-only, unchanged otherwise.
     """
     digits = _NON_DIGITS.sub("", phone)
     if digits.startswith("251"):

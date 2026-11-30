@@ -10,10 +10,15 @@ const phoneSchema = z
   .regex(/^[79]\d{8}$/, "Enter a 9-digit number starting with 9 or 7")
   .transform((v) => `251${v}`);
 
+const passwordSchema = z
+  .string()
+  .min(6, "Must be 6-15 characters")
+  .max(15, "Must be 6-15 characters");
+
 export const registerSchema = z
   .object({
     phone: phoneSchema,
-    password: z.string().length(6, "Must be exactly 6 characters"),
+    password: passwordSchema,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -22,6 +27,18 @@ export const registerSchema = z
   });
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;
+
+export const setPasswordSchema = z
+  .object({
+    password: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+
+export type SetPasswordFormValues = z.infer<typeof setPasswordSchema>;
 
 export const loginSchema = z.object({
   phone: phoneSchema,

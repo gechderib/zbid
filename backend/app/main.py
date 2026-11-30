@@ -13,6 +13,7 @@ from app.core.exceptions import AppError
 from app.core.logging import configure_logging, get_logger
 from app.core.redis import get_redis
 from app.db.session import engine
+from app.integrations.telegram.client import TelegramApiError, TelegramBotClient
 from app.middleware.request_context import RequestContextMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
 
@@ -21,9 +22,29 @@ configure_logging(settings.log_level)
 logger = get_logger(__name__)
 
 
+async def _configure_telegram_bot() -> None:
+    """Points the bot's webhook and default menu button at the *current* APP_URL/API_BASE_URL
+    every time the app starts — not just a one-off setup step, since both tend to change
+    often in local dev (a fresh Cloudflare quick tunnel gets a new domain every restart).
+    Never fatal: a misconfigured or unreachable bot shouldn't block the app itself starting.
+    """
+    if not settings.telegram_bot_token or not settings.telegram_webhook_secret:
+        return
+    client = TelegramBotClient(bot_token=settings.telegram_bot_token)
+    try:
+        await client.set_webhook(
+            url=f"{settings.api_base_url}/webhooks/telegram",
+            secret_token=settings.telegram_webhook_secret,
+        )
+        await client.set_chat_menu_button(web_app_url=settings.app_url)
+    except TelegramApiError as exc:
+        logger.warning("telegram.bot_configure_failed", error=str(exc))
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     logger.info("app.startup", app_env=settings.app_env)
+    await _configure_telegram_bot()
     yield
     logger.info("app.shutdown")
     await engine.dispose()

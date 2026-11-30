@@ -25,7 +25,7 @@ from app.core.exceptions import (
 )
 from app.domain.money import quantize
 from app.domain.payment_verification import decide
-from app.domain.phone import to_chapa_phone
+from app.domain.phone import normalize_ethiopian_phone
 from app.modules.auctions import repository as auctions_repo
 from app.modules.auctions.models import Auction, AuctionParticipant, AuctionResult
 from app.modules.bidding.service import _place_bid
@@ -104,7 +104,7 @@ async def initiate_bid_fee_payment(
             currency=auction.currency,
             merchant_reference=internal_reference,
             customer_email=user.email,
-            customer_phone=to_chapa_phone(user.phone) if user.phone else None,
+            customer_phone=normalize_ethiopian_phone(user.phone) if user.phone else None,
             callback_url=f"{settings.api_base_url}/webhooks/chapa",
             return_url=f"{settings.app_url}/payments/{internal_reference}/result",
             title=auction.title,
@@ -230,7 +230,7 @@ async def initiate_claim_payment(
             currency=payment.currency,
             merchant_reference=payment.internal_reference,
             customer_email=user.email,
-            customer_phone=to_chapa_phone(user.phone) if user.phone else None,
+            customer_phone=normalize_ethiopian_phone(user.phone) if user.phone else None,
             callback_url=f"{settings.api_base_url}/webhooks/chapa",
             return_url=f"{settings.app_url}/payments/{payment.internal_reference}/result",
             title=auction.title,

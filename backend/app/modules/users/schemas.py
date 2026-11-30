@@ -13,4 +13,5 @@ class UserRead(BaseModel):
     phone: str | None
     status: str
     mfa_enabled: bool
+    has_password: bool
     roles: list[str]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loginSchema, registerSchema } from "./schemas";
+import { loginSchema, registerSchema, setPasswordSchema } from "./schemas";
 
 describe("registerSchema", () => {
   it("rejects mismatched passwords", () => {
@@ -21,13 +21,22 @@ describe("registerSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("rejects passwords longer than 6 characters", () => {
+  it("rejects passwords longer than 15 characters", () => {
+    const result = registerSchema.safeParse({
+      phone: "911223344",
+      password: "waytoolongpassword",
+      confirmPassword: "waytoolongpassword",
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a password within the 6-15 character range", () => {
     const result = registerSchema.safeParse({
       phone: "911223344",
       password: "toolong1",
       confirmPassword: "toolong1",
     });
-    expect(result.success).toBe(false);
+    expect(result.success).toBe(true);
   });
 
   it("rejects a phone number that isn't 9 digits starting with 9 or 7", () => {
@@ -69,6 +78,18 @@ describe("loginSchema", () => {
 
   it("accepts a valid phone number and password", () => {
     const result = loginSchema.safeParse({ phone: "911223344", password: "x" });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe("setPasswordSchema", () => {
+  it("rejects mismatched passwords", () => {
+    const result = setPasswordSchema.safeParse({ password: "pass12", confirmPassword: "pass13" });
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a matching 6-15 character password", () => {
+    const result = setPasswordSchema.safeParse({ password: "pass12", confirmPassword: "pass12" });
     expect(result.success).toBe(true);
   });
 });

@@ -1,20 +1,13 @@
 from __future__ import annotations
 
-import re
-
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
+from app.domain.phone import is_valid_ethiopian_phone
 from app.modules.users.schemas import UserRead
-
-# Ethiopian mobile numbers only: country code 251 + a 9-digit subscriber number starting
-# with 9 (standard mobile) or 7 (the newer range) — e.g. "251911234567". The frontend shows
-# "+251" as a fixed prefix and only collects the 9 digits; this is the full stored/submitted
-# value either way.
-_PHONE_RE = re.compile(r"^251[79]\d{8}$")
 
 
 def _validate_phone(phone: str | None) -> str | None:
-    if phone is not None and not _PHONE_RE.fullmatch(phone):
+    if phone is not None and not is_valid_ethiopian_phone(phone):
         raise ValueError("Phone must be 251 followed by a 9-digit number starting with 9 or 7")
     return phone
 
@@ -22,7 +15,7 @@ def _validate_phone(phone: str | None) -> str | None:
 class RegisterRequest(BaseModel):
     email: EmailStr | None = None
     phone: str | None = Field(default=None)
-    password: str = Field(min_length=6, max_length=6)
+    password: str = Field(min_length=6, max_length=15)
     display_name: str | None = Field(default=None, max_length=100)
 
     @field_validator("phone")

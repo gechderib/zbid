@@ -39,7 +39,7 @@ export function RegisterForm() {
         <PasswordInput
           id="password"
           autoComplete="new-password"
-          maxLength={6}
+          maxLength={15}
           {...form.register("password")}
         />
         <FieldError>{form.formState.errors.password?.message}</FieldError>
@@ -49,7 +49,7 @@ export function RegisterForm() {
         <PasswordInput
           id="confirmPassword"
           autoComplete="new-password"
-          maxLength={6}
+          maxLength={15}
           {...form.register("confirmPassword")}
         />
         <FieldError>{form.formState.errors.confirmPassword?.message}</FieldError>

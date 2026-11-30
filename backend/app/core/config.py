@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     telegram_bot_token: str = Field("", alias="TELEGRAM_BOT_TOKEN")
     telegram_bot_username: str = Field("", alias="TELEGRAM_BOT_USERNAME")
     telegram_init_data_max_age: int = Field(300, alias="TELEGRAM_INIT_DATA_MAX_AGE")
+    # Compared against Telegram's `X-Telegram-Bot-Api-Secret-Token` header (set via setWebhook)
+    # so the bot webhook can't be hit by anyone who merely guesses its URL.
+    telegram_webhook_secret: str = Field("", alias="TELEGRAM_WEBHOOK_SECRET")
 
     # ---- Auction defaults (seed values for platform_settings, not live config) ----
     default_bid_precision: int = Field(2, alias="DEFAULT_BID_PRECISION")

@@ -89,7 +89,7 @@ export function LoginForm() {
         <PasswordInput
           id="password"
           autoComplete="current-password"
-          maxLength={6}
+          maxLength={15}
           {...credentialsForm.register("password")}
         />
         <FieldError>{credentialsForm.formState.errors.password?.message}</FieldError>

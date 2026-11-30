@@ -32,6 +32,9 @@ os.environ["RATE_LIMIT_LOGIN_PER_MINUTE"] = "1000"
 os.environ["CHAPA_WEBHOOK_SECRET"] = "test-webhook-secret"
 os.environ.setdefault("CHAPA_PRIVATE_KEY", "CHAPA_TEST_dummy")
 os.environ.setdefault("TELEGRAM_BOT_TOKEN", "dummy")
+# Forced for the same reason as CHAPA_WEBHOOK_SECRET above: tests compute the webhook secret
+# header against this exact literal.
+os.environ["TELEGRAM_WEBHOOK_SECRET"] = "test-telegram-webhook-secret"
 
 import pytest
 from httpx import ASGITransport, AsyncClient

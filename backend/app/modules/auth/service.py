@@ -74,6 +74,7 @@ async def register(session: AsyncSession, data: RegisterRequest) -> UserRead:
         phone=user.phone,
         status=user.status,
         mfa_enabled=user.mfa_enabled,
+        has_password=user.password_hash is not None,
         roles=users_repo.user_role_names(user),
     )
 
@@ -121,6 +122,7 @@ async def issue_full_session(
             phone=user.phone,
             status=user.status,
             mfa_enabled=user.mfa_enabled,
+            has_password=user.password_hash is not None,
             roles=role_names,
         ),
     )
