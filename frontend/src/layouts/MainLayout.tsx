@@ -13,12 +13,18 @@ import { setAccessToken } from "@/lib/apiClient";
 import { hasAdminAccess } from "@/lib/roles";
 import { useAuthStore } from "@/stores/authStore";
 
-const PUBLIC_NAV_LINKS = [
+interface NavLinkItem {
+  to: string;
+  label: string;
+  end?: boolean;
+}
+
+const PUBLIC_NAV_LINKS: NavLinkItem[] = [
   { to: "/", label: "Home", end: true },
   { to: "/draws", label: "Draws" },
 ];
 
-const ACCOUNT_NAV_LINKS = [
+const ACCOUNT_NAV_LINKS: NavLinkItem[] = [
   { to: "/me/bids", label: "My Bids" },
   { to: "/me/payments", label: "My Payments" },
 ];

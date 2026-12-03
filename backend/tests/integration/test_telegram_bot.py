@@ -19,7 +19,7 @@ from app.modules.users.models import User
 
 
 class FakeTelegramBotClient:
-    instances: list["FakeTelegramBotClient"] = []
+    instances: list[FakeTelegramBotClient] = []
 
     def __init__(self, *, bot_token: str, timeout: float = 15.0) -> None:
         self.sent: list[dict] = []

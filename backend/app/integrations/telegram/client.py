@@ -34,7 +34,8 @@ class TelegramBotClient:
 
         if not data.get("ok"):
             raise TelegramApiError(f"Telegram API error: {data.get('description', data)}")
-        return data["result"]
+        result: dict[str, Any] = data["result"]
+        return result
 
     async def send_message(
         self,

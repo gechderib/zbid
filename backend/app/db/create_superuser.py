@@ -40,7 +40,9 @@ import sys
 import pyotp
 
 from app.core.config import get_settings
-from app.db import models_registry  # noqa: F401  (registers every module's tables for FK resolution)
+from app.db import (
+    models_registry,  # noqa: F401  (registers every module's tables for FK resolution)
+)
 from app.db.session import AsyncSessionLocal
 from app.domain.phone import normalize_ethiopian_phone
 from app.modules.auth.security import encrypt_secret, hash_password
@@ -52,7 +54,6 @@ from app.modules.users.repository import (
     get_user_by_phone,
     user_role_names,
 )
-
 
 _PHONE_SUBSCRIBER_RE = re.compile(r"^[79]\d{8}$")
 
@@ -145,6 +146,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    phone: str | None
     if not args.email and not args.phone and not args.password:
         phone_raw, password = _prompt_for_credentials()
         email = None
