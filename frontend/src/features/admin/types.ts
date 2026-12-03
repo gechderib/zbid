@@ -60,6 +60,109 @@ export interface AdminAuctionDetail {
   participants: AdminParticipant[];
 }
 
+export interface AdminPayment {
+  id: string;
+  user_id: string;
+  internal_reference: string;
+  purpose: string;
+  purpose_ref_id: string | null;
+  amount: string;
+  currency: string;
+  status: string;
+  provider: string;
+  provider_reference: string | null;
+  checkout_url: string | null;
+  payment_method: string | null;
+  direct_charge_auth_type: string | null;
+  initiated_at: string;
+  completed_at: string | null;
+  expires_at: string;
+}
+
+export interface AdminPaymentListResponse {
+  items: AdminPayment[];
+  total: number;
+}
+
+export interface PaymentEventEntry {
+  event_type: string;
+  raw_payload: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface LedgerEntry {
+  entry_type: string;
+  amount: string;
+  currency: string;
+  reference_type: string | null;
+  reference_id: string | null;
+  created_at: string;
+}
+
+export interface AdminPaymentDetail extends AdminPayment {
+  events: PaymentEventEntry[];
+  ledger_entries: LedgerEntry[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor_user_id: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  event_metadata: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogEntry[];
+  total: number;
+}
+
+export interface RecentCompletedAuction {
+  id: string;
+  title: string;
+  winning_amount: string | null;
+  participant_count: number;
+  settled_at: string;
+}
+
+export interface ReportsSummary {
+  total_auctions: number;
+  auctions_by_status: Record<string, number>;
+  total_users: number;
+  users_by_status: Record<string, number>;
+  users_by_role: Record<string, number>;
+  payments_by_status: Record<string, number>;
+  total_revenue: string;
+  total_refunded: string;
+  recent_completed_auctions: RecentCompletedAuction[];
+}
+
+export interface AppSettings {
+  max_bids_per_batch: number;
+  maintenance_mode: boolean;
+  maintenance_message: string | null;
+  updated_at: string;
+}
+
+export interface SecurityConfig {
+  admin_access_restriction_enabled: boolean;
+  admin_allowed_networks: string[];
+}
+
+export interface AdminSettings {
+  app_settings: AppSettings;
+  security_config: SecurityConfig;
+}
+
+export interface AppSettingsUpdateInput {
+  max_bids_per_batch?: number;
+  maintenance_mode?: boolean;
+  maintenance_message?: string | null;
+}
+
 export const ALL_ROLES = [
   "CUSTOMER",
   "SUPPORT",

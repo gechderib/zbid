@@ -6,7 +6,10 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-_MAX_BIDS_PER_BATCH = 100
+# Absolute hard ceiling (DoS protection on the request body itself) — the real, admin-editable
+# limit (usually lower) is enforced at request time in auctions/service.py::submit_bid_batch
+# against `settings/models.py::AppSettings.max_bids_per_batch`.
+_MAX_BIDS_PER_BATCH_HARD_CEILING = 200
 
 
 class RuleSnapshotRead(BaseModel):
@@ -115,7 +118,7 @@ class BidBatchRequest(BaseModel):
     `GET /payments/methods`) for an in-app direct charge instead, which also requires `phone`.
     """
 
-    amounts: list[Decimal] = Field(min_length=1, max_length=_MAX_BIDS_PER_BATCH)
+    amounts: list[Decimal] = Field(min_length=1, max_length=_MAX_BIDS_PER_BATCH_HARD_CEILING)
     payment_method: str | None = None
     phone: str | None = None
 

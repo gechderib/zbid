@@ -3,7 +3,12 @@ import { createBrowserRouter } from "react-router-dom";
 import { AdminAuctionCreatePage } from "@/features/admin/pages/AdminAuctionCreatePage";
 import { AdminAuctionDetailPage } from "@/features/admin/pages/AdminAuctionDetailPage";
 import { AdminAuctionsPage } from "@/features/admin/pages/AdminAuctionsPage";
+import { AdminAuditLogsPage } from "@/features/admin/pages/AdminAuditLogsPage";
 import { AdminDashboardPage } from "@/features/admin/pages/AdminDashboardPage";
+import { AdminPaymentDetailPage } from "@/features/admin/pages/AdminPaymentDetailPage";
+import { AdminPaymentsPage } from "@/features/admin/pages/AdminPaymentsPage";
+import { AdminReportsPage } from "@/features/admin/pages/AdminReportsPage";
+import { AdminSettingsPage } from "@/features/admin/pages/AdminSettingsPage";
 import { AdminUsersPage } from "@/features/admin/pages/AdminUsersPage";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { RegisterPage } from "@/features/auth/pages/RegisterPage";
@@ -60,6 +65,12 @@ export const router = createBrowserRouter([
           { path: "auctions/new", element: <AdminAuctionCreatePage /> },
           { path: "auctions/:auctionId", element: <AdminAuctionDetailPage /> },
           { path: "users", element: <AdminUsersPage /> },
+          { path: "payments", element: <AdminPaymentsPage /> },
+          { path: "payments/:paymentId", element: <AdminPaymentDetailPage /> },
+          { path: "finance", element: <AdminPaymentsPage /> },
+          { path: "audit-logs", element: <AdminAuditLogsPage /> },
+          { path: "reports", element: <AdminReportsPage /> },
+          { path: "settings", element: <AdminSettingsPage /> },
         ],
       },
     ],

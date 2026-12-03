@@ -1,4 +1,4 @@
-import { Gavel, Home, ListOrdered, LogOut, User as UserIcon } from "lucide-react";
+import { Gavel, Home, ListOrdered, LogOut, User as UserIcon, X } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 
@@ -7,6 +7,7 @@ import { Logo } from "@/components/Logo";
 import { Button } from "@/components/ui/Button";
 import { logout as logoutRequest } from "@/features/auth/api";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
+import { useMaintenanceStatus } from "@/features/settings/hooks";
 import { useTelegram } from "@/features/telegram/TelegramProvider";
 import { setAccessToken } from "@/lib/apiClient";
 import { hasAdminAccess } from "@/lib/roles";
@@ -21,6 +22,29 @@ const ACCOUNT_NAV_LINKS = [
   { to: "/me/bids", label: "My Bids" },
   { to: "/me/payments", label: "My Payments" },
 ];
+
+/** Shows (and lets the visitor dismiss, for this tab only — it reappears on reload) the
+ * site-wide maintenance banner an admin can toggle on from /admin/settings. */
+function MaintenanceBanner() {
+  const { data } = useMaintenanceStatus();
+  const [dismissed, setDismissed] = useState(false);
+
+  if (!data?.maintenance_mode || dismissed) return null;
+
+  return (
+    <div className="flex items-center justify-between gap-2 bg-brand-900 px-4 py-2 text-sm text-cream">
+      <span>{data.maintenance_message ?? "We're making some improvements right now."}</span>
+      <button
+        type="button"
+        onClick={() => setDismissed(true)}
+        aria-label="Dismiss"
+        className="shrink-0 text-cream/70 hover:text-cream"
+      >
+        <X className="size-4" />
+      </button>
+    </div>
+  );
+}
 
 export function MainLayout() {
   const { isTelegram } = useTelegram();
@@ -44,6 +68,7 @@ export function MainLayout() {
           : "min-h-dvh bg-cream-100 bg-[radial-gradient(circle_at_top,theme(colors.brand.50),theme(colors.cream.100)_55%)]"
       }
     >
+      <MaintenanceBanner />
       {!isTelegram && (
         <header className="glass sticky top-0 z-40 border-b border-cream-300/70">
           <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">

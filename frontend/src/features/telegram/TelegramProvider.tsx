@@ -45,7 +45,22 @@ export function TelegramProvider({ children }: { children: ReactNode }) {
   // because other providers (e.g. AuthProvider) read `isTelegram` in their own mount-time
   // effect — if detection instead happened one render later, those effects would see a false
   // "not in Telegram" on their very first pass.
-  const [webApp] = useState<TelegramWebApp | null>(() => window.Telegram?.WebApp ?? null);
+  //
+  // Real bug this fixes: `telegram-web-app.js` (loaded unconditionally in index.html, since a
+  // customer can reach zbid either through the Mini App or a plain browser link) defines
+  // `window.Telegram.WebApp` as a working stub object even when the page was opened in an
+  // ordinary browser that never went through Telegram at all — so `Boolean(window.Telegram?.
+  // WebApp)` alone is true everywhere, not just inside Telegram. That made MainLayout treat
+  // every normal browser visit as "inside Telegram" and suppress its header entirely (the
+  // `!isTelegram &&` branch), which only left the bottom tab bar — itself hidden above the
+  // `sm` breakpoint — so every nav link and button disappeared above a phone-width viewport.
+  // `initData` is the one thing Telegram's own client actually injects, and only when it
+  // really launched this as a Mini App; it's empty in the unconditional-script-but-plain-
+  // browser case, so checking it (not mere object presence) is the real signal.
+  const [webApp] = useState<TelegramWebApp | null>(() => {
+    const candidate = window.Telegram?.WebApp ?? null;
+    return candidate && candidate.initData ? candidate : null;
+  });
 
   useEffect(() => {
     if (!webApp) return;

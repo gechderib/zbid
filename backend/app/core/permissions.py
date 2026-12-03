@@ -18,8 +18,10 @@ PAYMENT_REFUND = "payment.refund"
 USER_VIEW = "user.view"
 USER_SUSPEND = "user.suspend"
 SETTINGS_UPDATE = "settings.update"
+SETTINGS_VIEW = "settings.view"
 ROLE_MANAGE = "role.manage"
 AUDIT_VIEW = "audit.view"
+REPORTS_VIEW = "reports.view"
 
 ALL_PERMISSIONS = [
     AUCTION_CREATE,
@@ -33,8 +35,10 @@ ALL_PERMISSIONS = [
     USER_VIEW,
     USER_SUSPEND,
     SETTINGS_UPDATE,
+    SETTINGS_VIEW,
     ROLE_MANAGE,
     AUDIT_VIEW,
+    REPORTS_VIEW,
 ]
 
 CUSTOMER = "CUSTOMER"
@@ -64,6 +68,11 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         PAYMENT_VIEW,
         USER_SUSPEND,
         ROLE_MANAGE,
+        REPORTS_VIEW,
+        SETTINGS_VIEW,
+        # Not SETTINGS_UPDATE — same reasoning as payment.refund above: SETTINGS_UPDATE can
+        # toggle the admin-network IP allowlist, a security control, so it's SUPER_ADMIN-only
+        # by default.
     ],
     SUPER_ADMIN: ALL_PERMISSIONS,
 }

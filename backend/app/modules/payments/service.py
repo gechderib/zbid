@@ -26,12 +26,20 @@ from app.core.exceptions import (
 from app.domain.money import quantize
 from app.domain.payment_verification import decide
 from app.domain.phone import normalize_ethiopian_phone
+from app.modules.admin.audit import write_audit_log
 from app.modules.auctions import repository as auctions_repo
 from app.modules.auctions.models import Auction, AuctionParticipant, AuctionResult
 from app.modules.bidding.service import _place_bid
 from app.modules.payments import repository as payments_repo
 from app.modules.payments.models import FinancialLedgerEntry, Payment
 from app.modules.payments.provider import PaymentMethod, PaymentProvider, VerifyResult
+from app.modules.payments.schemas import (
+    AdminPaymentDetailRead,
+    AdminPaymentListResponse,
+    AdminPaymentRead,
+    LedgerEntryRead,
+    PaymentEventRead,
+)
 from app.modules.users.models import User
 
 _PAYMENT_EXPIRY_MINUTES = 30
@@ -506,4 +514,95 @@ async def get_payment_by_reference_for_user(
     payment = await payments_repo.get_by_internal_reference(session, internal_reference)
     if payment is None or payment.user_id != user_id:
         raise NotFoundError("Payment not found")
+    return payment
+
+
+# ---- Admin ----
+
+
+async def list_admin_payments(
+    session: AsyncSession,
+    *,
+    status: str | None,
+    purpose: str | None,
+    user_id: uuid.UUID | None,
+    limit: int,
+    offset: int,
+) -> AdminPaymentListResponse:
+    payments, total = await payments_repo.list_payments(
+        session, status=status, purpose=purpose, user_id=user_id, limit=limit, offset=offset
+    )
+    items = [AdminPaymentRead.model_validate(p) for p in payments]
+    return AdminPaymentListResponse(items=items, total=total)
+
+
+async def get_admin_payment_detail(
+    session: AsyncSession, payment_id: uuid.UUID
+) -> AdminPaymentDetailRead:
+    payment = await payments_repo.get_by_id(session, payment_id)
+    if payment is None:
+        raise NotFoundError("Payment not found")
+    events = await payments_repo.list_events_for_payment(session, payment_id)
+    ledger_entries = await payments_repo.list_ledger_entries_for_payment(session, payment_id)
+    base = AdminPaymentRead.model_validate(payment)
+    return AdminPaymentDetailRead(
+        **base.model_dump(),
+        events=[PaymentEventRead.model_validate(e) for e in events],
+        ledger_entries=[LedgerEntryRead.model_validate(entry) for entry in ledger_entries],
+    )
+
+
+async def reconcile_payment(
+    session: AsyncSession, payment_id: uuid.UUID, *, provider: PaymentProvider
+) -> Payment:
+    """Manually re-runs the same verify-and-apply codepath the webhook and return_url poll use
+    for this one payment — for when both of those have failed to land (e.g. a webhook delivery
+    was lost and the customer never revisited the result page)."""
+    payment = await payments_repo.get_by_id(session, payment_id)
+    if payment is None:
+        raise NotFoundError("Payment not found")
+    if payment.provider_reference is None:
+        raise ConflictError("This payment was never actually initiated with the provider")
+    return await verify_and_apply(session, internal_reference=payment.internal_reference, provider=provider)
+
+
+async def refund_payment(
+    session: AsyncSession, payment_id: uuid.UUID, *, actor_id: uuid.UUID, reason: str | None
+) -> Payment:
+    """Records a refund in our own ledger and marks the payment REFUNDED — this does NOT call
+    Chapa's API (no refund endpoint is implemented in `integrations/chapa/client.py`), so the
+    actual money movement back to the customer has to happen separately, through Chapa's own
+    dashboard or support channel. This exists so that external refund is reflected here, not to
+    trigger one."""
+    payment = await payments_repo.get_by_id(session, payment_id)
+    if payment is None:
+        raise NotFoundError("Payment not found")
+    if payment.status != "SUCCESS":
+        raise ConflictError("Only a successfully completed payment can be marked as refunded")
+
+    payment.status = "REFUNDED"
+    await payments_repo.record_payment_event(
+        session,
+        payment_id=payment.id,
+        event_type="STATE_CHANGED",
+        raw_payload={"to_status": "REFUNDED", "reason": reason},
+    )
+    session.add(
+        FinancialLedgerEntry(
+            entry_type="REFUND_DEBIT",
+            amount=payment.amount,
+            currency=payment.currency,
+            user_id=payment.user_id,
+            payment_id=payment.id,
+            reference_type=payment.purpose.lower(),
+            reference_id=payment.purpose_ref_id,
+            created_by=actor_id,
+            created_at=datetime.now(UTC),
+        )
+    )
+    await write_audit_log(
+        session, action="payment.refund", actor_user_id=actor_id, target_type="payment",
+        target_id=str(payment.id), metadata={"reason": reason},
+    )
+    await session.commit()
     return payment

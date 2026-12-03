@@ -1,11 +1,19 @@
+import type { Payment } from "@/features/payments/types";
 import { apiClient } from "@/lib/apiClient";
 
 import type {
   AdminAuctionDetail,
   AdminAuctionListResponse,
+  AdminPaymentDetail,
+  AdminPaymentListResponse,
+  AdminSettings,
   AdminUser,
   AdminUserListResponse,
+  AppSettings,
+  AppSettingsUpdateInput,
   AuctionCreateInput,
+  AuditLogListResponse,
+  ReportsSummary,
 } from "./types";
 
 export async function listAdminAuctions(params: {
@@ -74,5 +82,56 @@ export async function assignRole(id: string, role: string): Promise<AdminUser> {
 
 export async function removeRole(id: string, role: string): Promise<AdminUser> {
   const res = await apiClient.delete<AdminUser>(`/admin/users/${id}/roles/${role}`);
+  return res.data;
+}
+
+export async function listAdminPayments(params: {
+  status?: string;
+  purpose?: string;
+  user_id?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AdminPaymentListResponse> {
+  const res = await apiClient.get<AdminPaymentListResponse>("/admin/payments", { params });
+  return res.data;
+}
+
+export async function getAdminPaymentDetail(id: string): Promise<AdminPaymentDetail> {
+  const res = await apiClient.get<AdminPaymentDetail>(`/admin/payments/${id}`);
+  return res.data;
+}
+
+export async function reconcilePayment(id: string): Promise<Payment> {
+  const res = await apiClient.post<Payment>(`/admin/payments/${id}/reconcile`);
+  return res.data;
+}
+
+export async function refundPayment(id: string, reason?: string): Promise<Payment> {
+  const res = await apiClient.post<Payment>(`/admin/payments/${id}/refund`, { reason });
+  return res.data;
+}
+
+export async function listAdminAuditLogs(params: {
+  action?: string;
+  target_type?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<AuditLogListResponse> {
+  const res = await apiClient.get<AuditLogListResponse>("/admin/audit-logs", { params });
+  return res.data;
+}
+
+export async function getReportsSummary(): Promise<ReportsSummary> {
+  const res = await apiClient.get<ReportsSummary>("/admin/reports/summary");
+  return res.data;
+}
+
+export async function getAdminSettings(): Promise<AdminSettings> {
+  const res = await apiClient.get<AdminSettings>("/admin/settings");
+  return res.data;
+}
+
+export async function updateAppSettings(data: AppSettingsUpdateInput): Promise<AppSettings> {
+  const res = await apiClient.patch<AppSettings>("/admin/settings", data);
   return res.data;
 }

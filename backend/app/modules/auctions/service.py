@@ -48,6 +48,7 @@ from app.modules.bidding.repository import (
 from app.modules.payments import repository as payments_repo
 from app.modules.payments import service as payments_service
 from app.modules.payments.provider import PaymentProvider
+from app.modules.settings import service as settings_service
 from app.modules.users.models import User
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
@@ -186,6 +187,10 @@ async def submit_bid_batch(
     step before you can bid. Paying for N amounts here places N bids once that payment is
     confirmed (`payments/service.py::_grant_bid_fee`), never before.
     """
+    max_batch = await settings_service.get_max_bids_per_batch(session)
+    if len(data.amounts) > max_batch:
+        raise ConflictError(f"You can submit at most {max_batch} bid(s) in one batch")
+
     auction = await auctions_repo.get_by_id(session, auction_id)
     if auction is None:
         raise NotFoundError("Auction not found")

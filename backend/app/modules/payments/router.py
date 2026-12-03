@@ -5,16 +5,25 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.permissions import PAYMENT_RECONCILE, PAYMENT_REFUND, PAYMENT_VIEW
 from app.db.session import get_db_session
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import CurrentPrincipal, get_current_user, require_permission
 from app.modules.payments import repository as payments_repo
 from app.modules.payments import service
 from app.modules.payments.dependencies import get_payment_provider
 from app.modules.payments.provider import PaymentProvider
-from app.modules.payments.schemas import PaymentMethodRead, PaymentRead, ValidatePaymentRequest
+from app.modules.payments.schemas import (
+    AdminPaymentDetailRead,
+    AdminPaymentListResponse,
+    PaymentMethodRead,
+    PaymentRead,
+    RefundPaymentRequest,
+    ValidatePaymentRequest,
+)
 from app.modules.users.models import User
 
 router = APIRouter(tags=["payments"])
+admin_router = APIRouter(prefix="/admin/payments", tags=["admin-payments"])
 
 
 @router.get("/payments/methods", response_model=list[PaymentMethodRead])
@@ -96,3 +105,60 @@ async def list_my_payments(
     capped_limit = min(limit, 100)
     payments = await payments_repo.list_for_user(session, user.id, limit=capped_limit, offset=offset)
     return [PaymentRead.model_validate(p) for p in payments]
+
+
+# ---- Admin (require_permission enforces RBAC + MFA — docs/security.md §3) ----
+
+
+@admin_router.get("", response_model=AdminPaymentListResponse)
+async def list_admin_payments(
+    principal: CurrentPrincipal = Depends(require_permission(PAYMENT_VIEW)),
+    session: AsyncSession = Depends(get_db_session),
+    status: str | None = None,
+    purpose: str | None = None,
+    user_id: uuid.UUID | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> AdminPaymentListResponse:
+    capped_limit = min(limit, 100)
+    return await service.list_admin_payments(
+        session, status=status, purpose=purpose, user_id=user_id, limit=capped_limit, offset=offset
+    )
+
+
+@admin_router.get("/{payment_id}", response_model=AdminPaymentDetailRead)
+async def get_admin_payment(
+    payment_id: uuid.UUID,
+    principal: CurrentPrincipal = Depends(require_permission(PAYMENT_VIEW)),
+    session: AsyncSession = Depends(get_db_session),
+) -> AdminPaymentDetailRead:
+    return await service.get_admin_payment_detail(session, payment_id)
+
+
+@admin_router.post("/{payment_id}/reconcile", response_model=PaymentRead)
+async def reconcile_payment(
+    payment_id: uuid.UUID,
+    principal: CurrentPrincipal = Depends(require_permission(PAYMENT_RECONCILE)),
+    session: AsyncSession = Depends(get_db_session),
+    provider: PaymentProvider = Depends(get_payment_provider),
+) -> PaymentRead:
+    """Manually re-triggers verify-and-apply for one payment — for when the webhook and the
+    customer's own return_url poll have both failed to land."""
+    payment = await service.reconcile_payment(session, payment_id, provider=provider)
+    return PaymentRead.model_validate(payment)
+
+
+@admin_router.post("/{payment_id}/refund", response_model=PaymentRead)
+async def refund_payment(
+    payment_id: uuid.UUID,
+    data: RefundPaymentRequest,
+    principal: CurrentPrincipal = Depends(require_permission(PAYMENT_REFUND)),
+    session: AsyncSession = Depends(get_db_session),
+) -> PaymentRead:
+    """Records a refund in our own ledger and marks the payment REFUNDED. Does not call
+    Chapa's API — there's no refund endpoint implemented — so the actual money movement back to
+    the customer has to happen separately, through Chapa's own dashboard or support channel."""
+    payment = await service.refund_payment(
+        session, payment_id, actor_id=principal.user_id, reason=data.reason
+    )
+    return PaymentRead.model_validate(payment)

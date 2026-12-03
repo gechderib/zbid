@@ -11,6 +11,7 @@ from app.modules.auctions import models as auctions_models  # noqa: F401
 from app.modules.bidding import models as bidding_models  # noqa: F401
 from app.modules.notifications import models as notifications_models  # noqa: F401
 from app.modules.payments import models as payments_models  # noqa: F401
+from app.modules.settings import models as settings_models  # noqa: F401
 from app.modules.telegram import models as telegram_models  # noqa: F401
 from app.modules.users import models as users_models  # noqa: F401
 

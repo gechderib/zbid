@@ -5,14 +5,22 @@ import {
   cancelAuction,
   createAuction,
   getAdminAuctionDetail,
+  getAdminPaymentDetail,
+  getAdminSettings,
+  getReportsSummary,
   listAdminAuctions,
+  listAdminAuditLogs,
+  listAdminPayments,
   listAdminUsers,
   postponeAuction,
   publishAuction,
   reactivateUser,
+  reconcilePayment,
+  refundPayment,
   removeRole,
   rescheduleAuction,
   suspendUser,
+  updateAppSettings,
 } from "./api";
 
 export function useAdminAuctions(params: { status?: string; search?: string; offset?: number }) {
@@ -110,5 +118,75 @@ export function useRemoveRole() {
   return useMutation({
     mutationFn: ({ id, role }: { id: string; role: string }) => removeRole(id, role),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-users"] }),
+  });
+}
+
+export function useAdminPayments(params: {
+  status?: string;
+  purpose?: string;
+  offset?: number;
+}) {
+  return useQuery({
+    queryKey: ["admin-payments", params],
+    queryFn: () => listAdminPayments(params),
+  });
+}
+
+export function useAdminPaymentDetail(id: string | undefined) {
+  return useQuery({
+    queryKey: ["admin-payment", id],
+    queryFn: () => getAdminPaymentDetail(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+export function useReconcilePayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: reconcilePayment,
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-payments"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-payment", id] });
+    },
+  });
+}
+
+export function useRefundPayment() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) => refundPayment(id, reason),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: ["admin-payments"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-payment", id] });
+    },
+  });
+}
+
+export function useAdminAuditLogs(params: { action?: string; target_type?: string; offset?: number }) {
+  return useQuery({
+    queryKey: ["admin-audit-logs", params],
+    queryFn: () => listAdminAuditLogs(params),
+  });
+}
+
+export function useReportsSummary() {
+  return useQuery({
+    queryKey: ["admin-reports-summary"],
+    queryFn: getReportsSummary,
+  });
+}
+
+export function useAdminSettings() {
+  return useQuery({
+    queryKey: ["admin-settings"],
+    queryFn: getAdminSettings,
+  });
+}
+
+export function useUpdateAppSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: updateAppSettings,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin-settings"] }),
   });
 }

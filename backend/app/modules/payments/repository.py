@@ -5,11 +5,11 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.payments.models import Payment, PaymentEvent, WebhookEvent
+from app.modules.payments.models import FinancialLedgerEntry, Payment, PaymentEvent, WebhookEvent
 
 _SECRET_KEY_FRAGMENTS = ("secret", "private_key", "authorization", "token", "password")
 
@@ -80,6 +80,55 @@ async def list_for_user(
         .order_by(Payment.initiated_at.desc())
         .limit(limit)
         .offset(offset)
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def list_payments(
+    session: AsyncSession,
+    *,
+    status: str | None,
+    purpose: str | None,
+    user_id: uuid.UUID | None,
+    limit: int,
+    offset: int,
+) -> tuple[list[Payment], int]:
+    filters = []
+    if status:
+        filters.append(Payment.status == status)
+    if purpose:
+        filters.append(Payment.purpose == purpose)
+    if user_id:
+        filters.append(Payment.user_id == user_id)
+
+    count_stmt = select(func.count()).select_from(Payment)
+    for f in filters:
+        count_stmt = count_stmt.where(f)
+    total = (await session.execute(count_stmt)).scalar_one()
+
+    stmt = select(Payment).order_by(Payment.initiated_at.desc()).limit(limit).offset(offset)
+    for f in filters:
+        stmt = stmt.where(f)
+    payments = list((await session.execute(stmt)).scalars().all())
+    return payments, total
+
+
+async def list_events_for_payment(session: AsyncSession, payment_id: uuid.UUID) -> list[PaymentEvent]:
+    stmt = (
+        select(PaymentEvent)
+        .where(PaymentEvent.payment_id == payment_id)
+        .order_by(PaymentEvent.created_at.asc())
+    )
+    return list((await session.execute(stmt)).scalars().all())
+
+
+async def list_ledger_entries_for_payment(
+    session: AsyncSession, payment_id: uuid.UUID
+) -> list[FinancialLedgerEntry]:
+    stmt = (
+        select(FinancialLedgerEntry)
+        .where(FinancialLedgerEntry.payment_id == payment_id)
+        .order_by(FinancialLedgerEntry.created_at.asc())
     )
     return list((await session.execute(stmt)).scalars().all())
 
