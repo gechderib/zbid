@@ -22,6 +22,13 @@ apiClient.interceptors.request.use((config) => {
   if (inMemoryAccessToken) {
     config.headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
+  // Every /admin/* route also requires this (app/middleware/admin_api_key.py), on top of the
+  // Authorization token above — see that file's docstring for what this layer is for and its
+  // honest limitation (it's baked into this bundle, so it isn't a secret from anyone who
+  // inspects it).
+  if (config.url?.startsWith("/admin")) {
+    config.headers["X-Admin-Api-Key"] = import.meta.env.VITE_ADMIN_API_KEY;
+  }
   return config;
 });
 

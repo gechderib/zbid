@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 
 import { AdminAuctionCreatePage } from "@/features/admin/pages/AdminAuctionCreatePage";
 import { AdminAuctionDetailPage } from "@/features/admin/pages/AdminAuctionDetailPage";
@@ -60,6 +60,7 @@ export const router = createBrowserRouter([
       {
         element: <AdminLayout />,
         children: [
+          { index: true, element: <Navigate to="dashboard" replace /> },
           { path: "dashboard", element: <AdminDashboardPage /> },
           { path: "auctions", element: <AdminAuctionsPage /> },
           { path: "auctions/new", element: <AdminAuctionCreatePage /> },

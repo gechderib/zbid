@@ -47,6 +47,10 @@ class Settings(BaseSettings):
     trusted_proxy_cidrs: str = Field("", alias="TRUSTED_PROXY_CIDRS")
     admin_access_restriction_enabled: bool = Field(True, alias="ADMIN_ACCESS_RESTRICTION_ENABLED")
     admin_allowed_cidrs: str = Field("", alias="ADMIN_ALLOWED_CIDRS")
+    # A shared secret every `/admin/*` request must carry (header `X-Admin-Api-Key`), on top
+    # of the normal JWT + permission + MFA checks — see app/middleware/admin_api_key.py for
+    # why this is one more layer, not a replacement for any of those.
+    admin_api_key: str = Field("", alias="ADMIN_API_KEY")
     access_token_expire_minutes: int = Field(15, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
     refresh_token_expire_days: int = Field(30, alias="REFRESH_TOKEN_EXPIRE_DAYS")
     rate_limit_login_per_minute: int = Field(5, alias="RATE_LIMIT_LOGIN_PER_MINUTE")
@@ -149,6 +153,10 @@ class Settings(BaseSettings):
             raise ValueError(
                 "ADMIN_ACCESS_RESTRICTION_ENABLED is true but ADMIN_ALLOWED_CIDRS is empty"
             )
+
+        lowered_admin_key = self.admin_api_key.lower()
+        if len(self.admin_api_key) < 32 or any(p in lowered_admin_key for p in _INSECURE_SECRET_PATTERNS):
+            raise ValueError("ADMIN_API_KEY looks like a placeholder or is too short for production use")
 
         return self
 

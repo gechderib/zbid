@@ -147,6 +147,11 @@ services:
       # Overrides vite.config.ts's bare-metal default (localhost:8000) — inside this
       # container "localhost" is its own loopback, not the backend container.
       VITE_DEV_API_PROXY_TARGET: http://backend:8000
+      # Same value as the backend's ADMIN_API_KEY (root .env) — every /admin/* request needs
+      # it (app/middleware/admin_api_key.py). Baked into the built JS bundle like any other
+      # VITE_* var, so it's visible to anyone who inspects that bundle; see that middleware's
+      # docstring for what this layer is actually for given that.
+      VITE_ADMIN_API_KEY: ${ADMIN_API_KEY}
     volumes:
       - ./frontend:/app
       - /app/node_modules

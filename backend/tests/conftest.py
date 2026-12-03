@@ -35,6 +35,10 @@ os.environ.setdefault("TELEGRAM_BOT_TOKEN", "dummy")
 # Forced for the same reason as CHAPA_WEBHOOK_SECRET above: tests compute the webhook secret
 # header against this exact literal.
 os.environ["TELEGRAM_WEBHOOK_SECRET"] = "test-telegram-webhook-secret"
+# Forced for the same reason: every admin-endpoint test sends this exact literal as the
+# X-Admin-Api-Key header (tests/integration/helpers.py::auth_header) — it must win over
+# whatever real ADMIN_API_KEY happens to be set in the dev container's actual .env.
+os.environ["ADMIN_API_KEY"] = "test-only-admin-api-key-not-for-production-0123456789"
 
 import pytest
 from httpx import ASGITransport, AsyncClient

@@ -26,6 +26,8 @@ from app.modules.payments.provider import (
 from app.modules.users.models import Role, UserRole
 
 WEBHOOK_SECRET = "test-webhook-secret"
+# Must match conftest.py's forced ADMIN_API_KEY override.
+ADMIN_API_KEY = "test-only-admin-api-key-not-for-production-0123456789"
 
 
 def unique_email() -> str:
@@ -73,7 +75,10 @@ async def register_and_login_with_mfa(client, *, role: str) -> tuple[str, uuid.U
 
 
 def auth_header(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
+    # Every `/admin/*` route also requires X-Admin-Api-Key (app/middleware/admin_api_key.py)
+    # — included unconditionally here rather than per call site, since a non-admin route
+    # simply ignores the extra header.
+    return {"Authorization": f"Bearer {token}", "X-Admin-Api-Key": ADMIN_API_KEY}
 
 
 async def auction_payload(*, fee: str = "50.00", min_bid="1.00", max_bid="100.00", **overrides) -> dict:

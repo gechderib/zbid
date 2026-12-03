@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.v1 import health
+from app.middleware.admin_api_key import require_admin_api_key
 from app.modules.admin.router import admin_router as audit_logs_admin_router
 from app.modules.auctions.router import admin_router as auctions_admin_router
 from app.modules.auctions.router import router as auctions_router
@@ -36,9 +37,10 @@ api_router.include_router(payments_router)
 api_router.include_router(settings_router)
 api_router.include_router(chapa_webhook_router)
 api_router.include_router(telegram_webhook_router)
-api_router.include_router(auctions_admin_router)
-api_router.include_router(users_admin_router)
-api_router.include_router(payments_admin_router)
-api_router.include_router(audit_logs_admin_router)
-api_router.include_router(reports_admin_router)
-api_router.include_router(settings_admin_router)
+_ADMIN_API_KEY_DEP = [Depends(require_admin_api_key)]
+api_router.include_router(auctions_admin_router, dependencies=_ADMIN_API_KEY_DEP)
+api_router.include_router(users_admin_router, dependencies=_ADMIN_API_KEY_DEP)
+api_router.include_router(payments_admin_router, dependencies=_ADMIN_API_KEY_DEP)
+api_router.include_router(audit_logs_admin_router, dependencies=_ADMIN_API_KEY_DEP)
+api_router.include_router(reports_admin_router, dependencies=_ADMIN_API_KEY_DEP)
+api_router.include_router(settings_admin_router, dependencies=_ADMIN_API_KEY_DEP)
