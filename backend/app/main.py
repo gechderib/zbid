@@ -11,8 +11,7 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.core.logging import configure_logging, get_logger
-from app.c
-ore.redis import get_redis
+from app.core.redis import get_redis
 from app.db.session import engine
 from app.integrations.telegram.client import TelegramApiError, TelegramBotClient
 from app.middleware.request_context import RequestContextMiddleware
@@ -33,7 +32,7 @@ async def _configure_telegram_bot() -> None:
         return
     client = TelegramBotClient(bot_token=settings.telegram_bot_token)
     try:
-        a = await client.set_webhook(
+        await client.set_webhook(
             url=f"{settings.api_base_url}/webhooks/telegram",
             secret_token=settings.telegram_webhook_secret,
         )
@@ -63,7 +62,6 @@ def create_app() -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        data = not settings.is_production,
         allow_origins=settings.cors_origins_list,
         allow_credentials=True,
         allow_methods=["*"],
