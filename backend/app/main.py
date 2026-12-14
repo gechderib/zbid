@@ -52,7 +52,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(
+    app = FastAPI
         title=settings.app_name,
         debug=settings.app_debug and not settings.is_production,
         docs_url="/docs" if not settings.is_production else None,
