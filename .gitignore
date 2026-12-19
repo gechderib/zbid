@@ -42,3 +42,6 @@ redisdata/
 # Playwright
 test-results/
 playwright-report/
+
+# Impeccable plugin cache and generated sidecar
+.impeccable/
