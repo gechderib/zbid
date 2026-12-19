@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { AuctionListItem } from "../types";
 import { AuctionCard } from "./AuctionCard";
 
-function makeAuction(overrides: Partial<AuctionListItem> = {}): AuctionListItem {
+function makeAuction(
+  overrides: Partial<AuctionListItem> = {},
+): AuctionListItem {
   return {
     id: "auction-1",
     slug: "test-prize",
@@ -35,9 +37,10 @@ describe("AuctionCard", () => {
     expect(screen.getByText("50.00 ETB")).toBeInTheDocument();
   });
 
-  it("renders the auction title and status", () => {
+  it("renders the auction title and badge", () => {
     renderCard(makeAuction({ title: "Brand New Car", status: "OPEN" }));
     expect(screen.getByText("Brand New Car")).toBeInTheDocument();
-    expect(screen.getByText("Open")).toBeInTheDocument();
+    // Closes in a minute, so the photo badge reads "Ending soon" rather than "Live".
+    expect(screen.getByText("Ending soon")).toBeInTheDocument();
   });
 });

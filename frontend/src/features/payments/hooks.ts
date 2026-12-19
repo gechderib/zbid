@@ -1,6 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { getPaymentByReference, listMyPayments, listPaymentMethods, validateDirectCharge } from "./api";
+import {
+  getPaymentByReference,
+  listMyPayments,
+  listPaymentMethods,
+  validateDirectCharge,
+} from "./api";
 
 export const TERMINAL_PAYMENT_STATUSES = new Set([
   "SUCCESS",
@@ -18,7 +23,9 @@ export function usePaymentByReference(reference: string | undefined) {
     // Each fetch triggers the backend's verify-and-apply, so polling here is what actually
     // drives the status forward while the user waits on this page — not just display.
     refetchInterval: (query) =>
-      query.state.data && TERMINAL_PAYMENT_STATUSES.has(query.state.data.status) ? false : 3000,
+      query.state.data && TERMINAL_PAYMENT_STATUSES.has(query.state.data.status)
+        ? false
+        : 3000,
   });
 }
 
@@ -41,7 +48,11 @@ export function usePaymentMethods(enabled: boolean) {
  * Passing `otp` submits it once for an OTP-style method; each distinct `otp` gets its own query
  * so retyping a wrong code re-submits instead of reusing a cached failure.
  */
-export function useValidateDirectCharge(reference: string | undefined, otp: string | undefined, enabled: boolean) {
+export function useValidateDirectCharge(
+  reference: string | undefined,
+  otp: string | undefined,
+  enabled: boolean,
+) {
   const queryClient = useQueryClient();
   return useQuery({
     queryKey: ["payment", reference, "validate", otp ?? "poll"],
@@ -55,7 +66,11 @@ export function useValidateDirectCharge(reference: string | undefined, otp: stri
     },
     enabled: Boolean(reference) && enabled,
     refetchInterval: (query) =>
-      otp || (query.state.data && TERMINAL_PAYMENT_STATUSES.has(query.state.data.status)) ? false : 2000,
+      otp ||
+      (query.state.data &&
+        TERMINAL_PAYMENT_STATUSES.has(query.state.data.status))
+        ? false
+        : 2000,
     retry: false,
   });
 }

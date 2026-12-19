@@ -12,7 +12,7 @@ import { AdminSettingsPage } from "@/features/admin/pages/AdminSettingsPage";
 import { AdminUsersPage } from "@/features/admin/pages/AdminUsersPage";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { RegisterPage } from "@/features/auth/pages/RegisterPage";
-import { AuctionDetailPage } from "@/features/auctions/pages/AuctionDetailPage";
+import { DetailRoute } from "@/features/auctions/pages/DetailRoute";
 import { AuctionsPage } from "@/features/auctions/pages/AuctionsPage";
 import { HomePage } from "@/features/auctions/pages/HomePage";
 import { MyBidsPage } from "@/features/bidding/pages/MyBidsPage";
@@ -30,13 +30,23 @@ import { NotFoundPage } from "./NotFoundPage";
 import { ProtectedRoute } from "./ProtectedRoute";
 
 export const router = createBrowserRouter([
+  // Dev-only UI kit page. `import.meta.env.DEV` is a build-time constant, so the page (and its
+  // dynamic import) is stripped from production bundles.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: "/_kit",
+          lazy: async () => ({ Component: (await import("./KitPage")).KitPage }),
+        },
+      ]
+    : []),
   {
     path: "/",
     element: <MainLayout />,
     children: [
       { index: true, element: <HomePage /> },
       { path: "draws", element: <AuctionsPage /> },
-      { path: "draws/:auctionId", element: <AuctionDetailPage /> },
+      { path: "draws/:auctionId", element: <DetailRoute /> },
       { path: "login", element: <LoginPage /> },
       { path: "register", element: <RegisterPage /> },
       { path: "faq", element: <FAQPage /> },

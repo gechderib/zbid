@@ -17,8 +17,8 @@ const NAV_ITEMS = [
 
 export function AdminLayout() {
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      <aside className="w-56 shrink-0 border-r border-slate-200 bg-slate-900 p-4 text-slate-100">
+    <div className="flex min-h-screen">
+      <aside className="w-56 shrink-0 border-r border-card-border bg-card p-4 text-fg">
         <div className="mb-6 text-lg font-semibold">zbid admin</div>
         <nav className="flex flex-col gap-1">
           {NAV_ITEMS.map((item) => (
@@ -26,7 +26,7 @@ export function AdminLayout() {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `rounded px-3 py-2 text-sm ${isActive ? "bg-slate-700" : "hover:bg-slate-800"}`
+                `rounded px-3 py-2 text-sm ${isActive ? "bg-selected font-semibold" : "text-fg-muted hover:bg-chip hover:text-fg"}`
               }
             >
               {item.label}

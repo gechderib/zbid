@@ -2,8 +2,68 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------------------------------------------------------------------------------------
+   Theme B tokens. Light = ceramic, dark = graphite; the theme is chosen by `data-theme` on
+   <html> (light is the default). Solid colors are bare "R G B" channels (see
+   tailwind.config.ts); translucent ones are whole colors. Components use the semantic
+   classes (bg-primary, text-fg-muted, bg-card, rounded-card …) and never raw values.
+   --------------------------------------------------------------------------------------- */
 :root {
   color-scheme: light;
+
+  --fg: 15 26 20; /* #0F1A14 */
+  --fg-muted: 86 97 90; /* #56615A */
+  --primary: 36 92 66; /* #245C42 */
+  --on-primary: 255 255 255;
+  --accent-warm: 180 64 15; /* #B4400F */
+  --live: 229 72 77; /* #E5484D */
+
+  /* Frosted: a little of the sage background shows through. */
+  --card: #ffffff;
+  --card-border: rgba(20, 40, 30, 0.07);
+  --chip: #e6ece2;
+  --field: #e6ece2;
+  --glass: rgba(255, 255, 255, 0.78);
+  --header: rgba(244, 246, 242, 0.72);
+  /* Header surface: pure white at the top, fading to nothing so the green shows through so content slides under it softly. */
+  --header-fade: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.94) 45%, rgba(255, 255, 255, 0) 100%);
+  --selected: rgba(15, 26, 20, 0.07); /* active tab pill */
+  --photo: #e1e8db; /* photo placeholder before the image lands */
+
+  --shadow-card: 0 1px 2px rgba(20, 40, 30, 0.05), 0 12px 32px rgba(20, 40, 30, 0.09);
+  --shadow-card-hover: 0 2px 4px rgba(20, 40, 30, 0.06), 0 16px 40px rgba(20, 40, 30, 0.14);
+
+  /* Near-white with only a whisper of sage toward the bottom. */
+  --app-bg: radial-gradient(120% 45% at 50% 100%, rgba(185, 203, 174, 0.22) 0%, rgba(185, 203, 174, 0) 70%),
+    linear-gradient(180deg, #fbfcfa 0%, #f6f9f3 62%, #e6ece1 100%);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Green-black ("forest graphite") rather than neutral grey, so dark matches light. */
+  --fg: 242 245 243; /* #F2F5F3 */
+  --fg-muted: 155 168 160; /* #9BA8A0 */
+  --primary: 238 243 239; /* #EEF3EF */
+  --on-primary: 10 17 13; /* #0A110D */
+  --accent-warm: 255 154 90; /* #FF9A5A */
+  --live: 229 72 77;
+
+  --card: #141b17;
+  --card-border: rgba(200, 235, 215, 0.08);
+  --chip: rgba(200, 235, 215, 0.08);
+  --field: rgba(200, 235, 215, 0.08);
+  --glass: rgba(20, 28, 24, 0.72);
+  --header: rgba(10, 15, 12, 0.72);
+  --header-fade: linear-gradient(180deg, rgba(13, 19, 16, 0.97) 0%, rgba(13, 19, 16, 0.92) 62%, rgba(13, 19, 16, 0) 100%);
+  --selected: rgba(200, 235, 215, 0.1);
+  --photo: #1c2520;
+
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.4);
+  --shadow-card-hover: 0 16px 40px rgba(0, 0, 0, 0.55);
+
+  --app-bg: radial-gradient(120% 55% at 50% 100%, rgba(31, 59, 43, 0.6) 0%, rgba(31, 59, 43, 0) 70%),
+    linear-gradient(180deg, #111814 0%, #0a0f0c 55%, #060807 100%);
 }
 
 html,
@@ -13,8 +73,7 @@ body,
 }
 
 body {
-  @apply bg-cream-100 text-ink antialiased;
-  font-feature-settings: "cv11", "ss01";
+  @apply bg-app bg-fixed text-fg antialiased;
   /* Defense-in-depth for mobile: a single unwrapped flex/grid row anywhere in the app
      shouldn't be able to widen the whole page and force horizontal scroll. */
   overflow-x: hidden;
@@ -28,7 +87,7 @@ h4 {
 }
 
 ::selection {
-  @apply bg-brand-200 text-brand-900;
+  @apply bg-primary/20 text-fg;
 }
 
 /* Thin, subtle scrollbar — cosmetic only, never relied on for functionality. */
@@ -40,12 +99,12 @@ h4 {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-cream-300;
+  @apply rounded-full bg-fg-muted/30;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-cream-400;
+  @apply bg-fg-muted/50;
 }
 
 /* Telegram Mini App safe-area support (docs: frontend/src/features/telegram) */
@@ -59,24 +118,35 @@ h4 {
 @layer utilities {
   /* Frosted-glass surface used by the sticky header and overlay panels. */
   .glass {
-    @apply bg-cream-50/80 backdrop-blur-xl backdrop-saturate-150;
+    @apply bg-glass backdrop-blur-glass;
   }
 
-  /* Animated brand-colored mesh backdrop for hero/auth sections. Decorative only — marked
-     aria-hidden wherever it's used. */
-  .mesh-bg {
-    @apply bg-mesh-brand bg-brand-950;
-    background-size: 150% 150%;
+  /* Hides the scrollbar on a scroller that is scrollable by touch/drag (chip rows, feeds). */
+  /* Slow pulse for "ending soon" dots. Off under reduced motion (see below). */
+  .animate-beat {
+    animation: beat 1.2s ease-in-out infinite;
+  }
+  @keyframes beat {
+    50% {
+      opacity: 0.35;
+    }
   }
 
-  /* Gradient text clip for headline accents. */
-  .text-gradient {
-    @apply bg-gradient-to-r from-brand-600 via-brand-500 to-mint-400 bg-clip-text text-transparent;
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Timer digits: fixed-width so the countdown doesn't jitter as it ticks. */
+  .tick {
+    font-variant-numeric: tabular-nums;
   }
 
   /* Skeleton loading shimmer, used in place of a bare spinner for list/content placeholders. */
   .skeleton {
-    @apply relative overflow-hidden rounded-lg bg-cream-200;
+    @apply relative overflow-hidden rounded-lg bg-chip;
   }
   .skeleton::after {
     content: "";
@@ -84,18 +154,36 @@ h4 {
     background-image: linear-gradient(
       90deg,
       transparent,
-      rgba(255, 255, 255, 0.65),
+      rgba(255, 255, 255, 0.35),
       transparent
     );
     background-size: 200% 100%;
     animation: shimmer 1.6s linear infinite;
   }
 
+  /* Soft pop for toggles (the watchlist heart). */
+  @keyframes pop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.28); }
+    100% { transform: scale(1); }
+  }
+  .animate-pop { animation: pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
   @media (prefers-reduced-motion: reduce) {
+    .animate-pop,
+    .animate-tab-in,
+    .animate-item-in,
+    .animate-list-out,
+    .animate-push-in,
+    .animate-push-out,
+    .animate-under-push,
+    .animate-under-pop,
+    .animate-sheet-up,
+    .animate-sheet-down,
+    .animate-scrim-in,
+    .animate-scrim-out,
     .skeleton::after,
-    .animate-float,
-    .animate-float-delayed,
-    .animate-gradient-x,
+    .animate-beat,
     .animate-pulse-ring,
     .animate-fade-in-up,
     .animate-fade-in {

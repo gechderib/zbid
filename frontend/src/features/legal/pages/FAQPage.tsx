@@ -1,7 +1,7 @@
 const FAQS = [
   {
     q: "How does a lowest-unique-bid auction work?",
-    a: "Each participant submits one private bid within the auction's allowed range. When the auction closes, we count how many participants chose each amount. Amounts chosen by exactly one participant are \"unique.\" The lowest unique amount wins the prize.",
+    a: 'Each participant submits one private bid within the auction\'s allowed range. When the auction closes, we count how many participants chose each amount. Amounts chosen by exactly one participant are "unique." The lowest unique amount wins the prize.',
   },
   {
     q: "What if nobody's bid is unique?",
@@ -28,14 +28,19 @@ const FAQS = [
 export function FAQPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-bold text-ink-900">Frequently asked questions</h1>
+      <h1 className="text-2xl font-semibold text-fg">
+        Frequently asked questions
+      </h1>
       <div className="space-y-3">
         {FAQS.map(({ q, a }) => (
-          <details key={q} className="group rounded-lg border border-cream-300 p-4">
-            <summary className="cursor-pointer list-none font-medium text-ink-900 group-open:text-brand-700">
+          <details
+            key={q}
+            className="group rounded-lg border border-card-border bg-card p-4"
+          >
+            <summary className="cursor-pointer list-none font-medium text-fg group-open:text-primary">
               {q}
             </summary>
-            <p className="mt-2 text-sm text-ink-600">{a}</p>
+            <p className="mt-2 text-sm text-fg-muted">{a}</p>
           </details>
         ))}
       </div>

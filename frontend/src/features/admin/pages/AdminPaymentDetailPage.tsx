@@ -7,26 +7,48 @@ import { Spinner } from "@/components/ui/Spinner";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatAmount } from "@/lib/money";
 
-import { useAdminPaymentDetail, useReconcilePayment, useRefundPayment } from "../hooks";
+import {
+  useAdminPaymentDetail,
+  useReconcilePayment,
+  useRefundPayment,
+} from "../hooks";
 
-const TERMINAL_STATUSES = new Set(["SUCCESS", "FAILED", "CANCELLED", "EXPIRED", "REFUNDED"]);
+const TERMINAL_STATUSES = new Set([
+  "SUCCESS",
+  "FAILED",
+  "CANCELLED",
+  "EXPIRED",
+  "REFUNDED",
+]);
 
 export function AdminPaymentDetailPage() {
   const { paymentId } = useParams<{ paymentId: string }>();
-  const { data: payment, isLoading, isError } = useAdminPaymentDetail(paymentId);
+  const {
+    data: payment,
+    isLoading,
+    isError,
+  } = useAdminPaymentDetail(paymentId);
   const reconcile = useReconcilePayment();
   const refund = useRefundPayment();
   const [reason, setReason] = useState("");
 
   if (isLoading) return <Spinner />;
-  if (isError || !payment) return <p className="text-sm text-red-600">Couldn't load this payment.</p>;
+  if (isError || !payment)
+    return (
+      <p className="text-sm text-red-700 dark:text-red-400">
+        Couldn't load this payment.
+      </p>
+    );
 
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="font-mono text-lg font-semibold text-slate-900">{payment.internal_reference}</h1>
-        <p className="text-sm text-slate-500">
-          {payment.purpose} {payment.purpose_ref_id && `· ${payment.purpose_ref_id}`}
+        <h1 className="text-lg font-semibold text-fg">
+          {payment.internal_reference}
+        </h1>
+        <p className="text-sm text-fg-muted">
+          {payment.purpose}{" "}
+          {payment.purpose_ref_id && `· ${payment.purpose_ref_id}`}
         </p>
       </div>
 
@@ -39,41 +61,47 @@ export function AdminPaymentDetailPage() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 rounded-xl border border-card-border bg-card p-4 sm:grid-cols-4">
         <div>
-          <p className="text-xs uppercase text-slate-400">Status</p>
-          <p className="font-medium text-slate-900">{payment.status}</p>
+          <p className="text-xs uppercase text-fg-muted">Status</p>
+          <p className="font-medium text-fg">{payment.status}</p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Amount</p>
-          <p className="font-medium text-slate-900">
+          <p className="text-xs uppercase text-fg-muted">Amount</p>
+          <p className="font-medium text-fg">
             {formatAmount(payment.amount)} {payment.currency}
           </p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Provider</p>
-          <p className="font-medium text-slate-900">{payment.provider}</p>
+          <p className="text-xs uppercase text-fg-muted">Provider</p>
+          <p className="font-medium text-fg">{payment.provider}</p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Method</p>
-          <p className="font-medium text-slate-900">{payment.payment_method ?? "Hosted redirect"}</p>
+          <p className="text-xs uppercase text-fg-muted">Method</p>
+          <p className="font-medium text-fg">
+            {payment.payment_method ?? "Hosted redirect"}
+          </p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">User</p>
-          <p className="font-mono text-xs text-slate-700">{payment.user_id}</p>
+          <p className="text-xs uppercase text-fg-muted">User</p>
+          <p className="text-xs text-fg">{payment.user_id}</p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Provider reference</p>
-          <p className="font-mono text-xs text-slate-700">{payment.provider_reference ?? "—"}</p>
+          <p className="text-xs uppercase text-fg-muted">Provider reference</p>
+          <p className="text-xs text-fg">{payment.provider_reference ?? "—"}</p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Initiated</p>
-          <p className="font-medium text-slate-900">{new Date(payment.initiated_at).toLocaleString()}</p>
+          <p className="text-xs uppercase text-fg-muted">Initiated</p>
+          <p className="font-medium text-fg">
+            {new Date(payment.initiated_at).toLocaleString()}
+          </p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Completed</p>
-          <p className="font-medium text-slate-900">
-            {payment.completed_at ? new Date(payment.completed_at).toLocaleString() : "—"}
+          <p className="text-xs uppercase text-fg-muted">Completed</p>
+          <p className="font-medium text-fg">
+            {payment.completed_at
+              ? new Date(payment.completed_at).toLocaleString()
+              : "—"}
           </p>
         </div>
       </div>
@@ -96,7 +124,7 @@ export function AdminPaymentDetailPage() {
               placeholder="Refund reason (optional)"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="h-9 w-56 rounded-lg border border-slate-300 px-2.5 text-sm"
+              className="h-9 w-56 rounded-lg border border-card-border px-2.5 text-sm"
             />
             <Button
               size="sm"
@@ -110,7 +138,10 @@ export function AdminPaymentDetailPage() {
                       "this after you've actually refunded them separately (Chapa dashboard or support).",
                   )
                 ) {
-                  refund.mutate({ id: payment.id, reason: reason || undefined });
+                  refund.mutate({
+                    id: payment.id,
+                    reason: reason || undefined,
+                  });
                 }
               }}
             >
@@ -121,24 +152,28 @@ export function AdminPaymentDetailPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 font-semibold text-slate-900">Event history</h2>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <h2 className="mb-2 font-semibold text-fg">Event history</h2>
+        <div className="overflow-hidden rounded-xl border border-card-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-card-border bg-chip text-xs uppercase tracking-wide text-fg-muted">
               <tr>
                 <th className="px-4 py-2 font-medium">Event</th>
                 <th className="px-4 py-2 font-medium">Details</th>
                 <th className="px-4 py-2 font-medium">When</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-card-border">
               {payment.events.map((e, i) => (
                 <tr key={i}>
-                  <td className="px-4 py-2 font-medium text-slate-800">{e.event_type}</td>
-                  <td className="px-4 py-2 font-mono text-xs text-slate-500">
+                  <td className="px-4 py-2 font-medium text-fg">
+                    {e.event_type}
+                  </td>
+                  <td className="px-4 py-2 text-xs text-fg-muted">
                     {JSON.stringify(e.raw_payload)}
                   </td>
-                  <td className="px-4 py-2 text-slate-500">{new Date(e.created_at).toLocaleString()}</td>
+                  <td className="px-4 py-2 text-fg-muted">
+                    {new Date(e.created_at).toLocaleString()}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -147,27 +182,31 @@ export function AdminPaymentDetailPage() {
       </div>
 
       <div>
-        <h2 className="mb-2 font-semibold text-slate-900">Ledger entries</h2>
+        <h2 className="mb-2 font-semibold text-fg">Ledger entries</h2>
         {payment.ledger_entries.length === 0 ? (
-          <p className="text-sm text-slate-500">No ledger entries yet.</p>
+          <p className="text-sm text-fg-muted">No ledger entries yet.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-hidden rounded-xl border border-card-border bg-card">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-card-border bg-chip text-xs uppercase tracking-wide text-fg-muted">
                 <tr>
                   <th className="px-4 py-2 font-medium">Type</th>
                   <th className="px-4 py-2 font-medium">Amount</th>
                   <th className="px-4 py-2 font-medium">When</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-card-border">
                 {payment.ledger_entries.map((l, i) => (
                   <tr key={i}>
-                    <td className="px-4 py-2 font-medium text-slate-800">{l.entry_type}</td>
-                    <td className="px-4 py-2 text-slate-700">
+                    <td className="px-4 py-2 font-medium text-fg">
+                      {l.entry_type}
+                    </td>
+                    <td className="px-4 py-2 text-fg">
                       {formatAmount(l.amount)} {l.currency}
                     </td>
-                    <td className="px-4 py-2 text-slate-500">{new Date(l.created_at).toLocaleString()}</td>
+                    <td className="px-4 py-2 text-fg-muted">
+                      {new Date(l.created_at).toLocaleString()}
+                    </td>
                   </tr>
                 ))}
               </tbody>

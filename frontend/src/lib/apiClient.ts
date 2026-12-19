@@ -51,7 +51,9 @@ export function setSessionExpiredHandler(handler: (() => void) | null): void {
  */
 export function refreshAccessToken(): Promise<string> {
   refreshPromise ??= apiClient
-    .post("/auth/refresh", null, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+    .post("/auth/refresh", null, {
+      headers: { "X-Requested-With": "XMLHttpRequest" },
+    })
     .then((res) => {
       const token = res.data.access_token as string;
       setAccessToken(token);
@@ -74,7 +76,11 @@ apiClient.interceptors.response.use(
     const original = error.config;
     const isRefreshCall = original?.url?.includes("/auth/refresh");
 
-    if (error.response?.status === 401 && !original._retried && !isRefreshCall) {
+    if (
+      error.response?.status === 401 &&
+      !original._retried &&
+      !isRefreshCall
+    ) {
       original._retried = true;
       await refreshAccessToken();
       return apiClient(original);

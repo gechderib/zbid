@@ -13,11 +13,11 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-cream-400 px-6 py-12 text-center">
-      <Icon className="size-8 text-ink-400" aria-hidden="true" />
+    <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-fg-muted/40 px-6 py-12 text-center">
+      <Icon className="size-8 text-fg-muted" aria-hidden="true" />
       <div>
-        <p className="font-medium text-ink-900">{title}</p>
-        {description && <p className="mt-1 text-sm text-ink-500">{description}</p>}
+        <p className="text-label text-fg">{title}</p>
+        {description && <p className="mt-1 text-body text-fg-muted">{description}</p>}
       </div>
       {action}
     </div>

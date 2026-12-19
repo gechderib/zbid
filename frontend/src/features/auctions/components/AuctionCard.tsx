@@ -1,75 +1,148 @@
-import { Clock, Trophy } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Users } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 
-import { AuctionStatusBadge } from "@/components/ui/Badge";
-import { Card, CardContent } from "@/components/ui/Card";
+import { PhotoBadge } from "@/components/ui/Badge";
 import { CountdownTimer } from "@/components/ui/CountdownTimer";
+import { BidSheet } from "@/features/bidding/components/BidSheet";
+import { cn } from "@/lib/cn";
+import { formatAmount } from "@/lib/money";
+import { useAuthSheet } from "@/stores/authSheetStore";
+import { useAuthStore } from "@/stores/authStore";
 
+import { auctionCode, isLiveStatus, photoBadgeKind, timerTarget } from "../lib";
 import type { AuctionListItem } from "../types";
+import { PrizeImage } from "./PrizeImage";
+import { WatchButton } from "./WatchButton";
 
-const HEADER_THEMES = [
-  "from-brand-500 via-brand-600 to-brand-800",
-  "from-mint-500 via-brand-500 to-brand-700",
-  "from-brand-600 via-brand-800 to-ink",
-  "from-brand-400 via-brand-600 to-brand-900",
-];
-
-export function themeFor(id: string): string {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  return HEADER_THEMES[hash % HEADER_THEMES.length];
-}
-
+/**
+ * The feed card, exactly as designed: 4:3 photo with a status badge and a heart, a two-line
+ * title slot, one bidding row (code, bid count, time left) and a fee row with the action. Every
+ * row has a fixed height so every card is the same height.
+ */
 export function AuctionCard({ auction }: { auction: AuctionListItem }) {
-  const isUpcoming = auction.status === "SCHEDULED" || auction.status === "POSTPONED";
-  const isLive = auction.status === "OPEN" || auction.status === "CLOSING";
+  const live = isLiveStatus(auction.status);
+  const ended = auction.status === "COMPLETED";
+  const bids = auction.bid_count ?? 0;
+  const { pathname } = useLocation();
+  const user = useAuthStore((s) => s.user);
+  const openAuthSheet = useAuthSheet((s) => s.open);
+  const [bidOpen, setBidOpen] = useState(false);
+  // Mounted on first tap and kept, so closing can animate and a feed of cards stays light.
+  const [bidMounted, setBidMounted] = useState(false);
 
+  // The whole card opens the draw (an overlay link). "Pay and bid" is its own button on top of
+  // it and opens the bid sheet right here, so bidding never needs a page change.
+  function payAndBid() {
+    if (user) {
+      setBidMounted(true);
+      setBidOpen(true);
+    } else openAuthSheet("login");
+  }
+
+  // No backdrop blur and an own GPU layer: a blurred, rounded, overflow-clipped card inside a
+  // fading parent makes the browser redraw the photo every frame, which shows as flicker.
   return (
-    <Link to={`/draws/${auction.id}`} className="group block h-full">
-      <Card interactive className="h-full overflow-hidden">
-        <div
-          className={`relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br ${themeFor(auction.id)}`}
-        >
-          <div className="absolute inset-0 bg-grid-pattern bg-grid opacity-20" aria-hidden="true" />
-          <div
-            className="absolute -left-6 -top-6 size-28 animate-float rounded-full bg-white/10 blur-xl"
-            aria-hidden="true"
-          />
-          <div
-            className="absolute -bottom-8 -right-4 size-24 animate-float-delayed rounded-full bg-white/10 blur-xl"
-            aria-hidden="true"
-          />
-          <Trophy
-            className="relative size-12 text-white/90 drop-shadow-lg transition-transform duration-500 ease-out group-hover:scale-110 group-hover:-rotate-6"
-            aria-hidden="true"
-          />
-          {auction.prize_estimated_value && (
-            <span className="absolute right-3 top-3 rounded-full bg-black/25 px-2.5 py-1 text-xs font-semibold text-cream backdrop-blur-sm">
-              ~{auction.prize_estimated_value} {auction.currency}
+    <article className="group relative transform-gpu overflow-hidden rounded-card border border-card-border bg-card shadow-card transition-[transform,box-shadow] duration-300 ease-out hover:-translate-y-1 hover:shadow-card-hover active:translate-y-0 active:scale-[0.985]">
+      <Link
+        to={`/draws/${auction.id}`}
+        state={{ from: pathname }}
+        aria-label={auction.title}
+        className="absolute inset-0 z-[1] rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      />
+
+      <PrizeImage
+        src={auction.image_url}
+        alt=""
+        className="aspect-photo w-full rounded-b-card-image"
+      />
+
+      <div className="flex flex-col px-4 pb-4 pt-3.5">
+        <h3 className="line-clamp-2 text-card-title text-fg">
+          {auction.title}
+        </h3>
+
+        <div className="mt-2.5 flex h-7 items-center justify-between gap-2 text-body">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-fg-muted">
+            <span className="tick">{auctionCode(auction.id)}</span>
+            <span aria-hidden="true">·</span>
+            <Users className="size-3.5" aria-hidden="true" />
+            <b className="tick font-semibold text-fg">{bids}</b>
+            {bids === 1 ? "bid" : "bids"}
+          </span>
+          {ended ? (
+            <span className="inline-flex h-7 items-center rounded-full bg-chip px-2.5 text-timer text-fg-muted">
+              Closed{" "}
+              {new Date(auction.closes_at).toLocaleDateString(undefined, {
+                month: "short",
+                day: "numeric",
+              })}
+            </span>
+          ) : (
+            <CountdownTimer target={timerTarget(auction)} label />
+          )}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between">
+          <div>
+            {ended ? (
+              <>
+                <p className="text-label font-medium text-fg">
+                  {auction.winning_amount
+                    ? `Winning bid ${formatAmount(auction.winning_amount)}`
+                    : "No winner"}
+                </p>
+                <p className="text-caption text-fg-muted">Draw settled</p>
+              </>
+            ) : (
+              <>
+                <p className="text-label font-medium text-fg">
+                  Bid fee{" "}
+                  <span>
+                    {auction.participation_fee} {auction.currency}
+                  </span>
+                </p>
+                <p className="text-caption text-fg-muted">Non-refundable</p>
+              </>
+            )}
+          </div>
+          {live ? (
+            <button
+              type="button"
+              onClick={payAndBid}
+              className="relative z-[2] inline-flex h-10 w-button items-center justify-center rounded-button bg-primary text-button text-primary-on transition-[background-color,transform] hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-transparent"
+            >
+              Pay and bid
+            </button>
+          ) : (
+            <span
+              className={cn(
+                "inline-flex h-10 w-button items-center justify-center rounded-button bg-chip text-button text-fg",
+              )}
+            >
+              View
             </span>
           )}
         </div>
-        <CardContent className="space-y-3 pt-4">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display font-semibold leading-snug text-ink transition-colors group-hover:text-brand-700">
-              {auction.title}
-            </h3>
-            <AuctionStatusBadge status={auction.status} />
-          </div>
+      </div>
 
-          <div className="flex items-center justify-between">
-            <span className="rounded-lg bg-cream-200 px-2 py-1 text-xs font-bold text-ink/70">
-              {auction.participation_fee} {auction.currency}
-            </span>
-            {(isLive || isUpcoming) && (
-              <span className="flex items-center gap-1 text-xs text-ink/50">
-                <Clock className="size-3.5" aria-hidden="true" />
-                <CountdownTimer target={isLive ? auction.closes_at : auction.opens_at} />
-              </span>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    </Link>
+      <PhotoBadge
+        kind={photoBadgeKind(auction)}
+        className="absolute left-3 top-3"
+      />
+      <WatchButton
+        auctionId={auction.id}
+        className="absolute right-3 top-3 z-[2]"
+      />
+
+      {live && bidMounted && (
+        <BidSheet
+          auctionId={auction.id}
+          title={auction.title}
+          open={bidOpen}
+          onOpenChange={setBidOpen}
+        />
+      )}
+    </article>
   );
 }

@@ -4,6 +4,7 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.modules.auctions.models import Auction
 from app.modules.bidding.models import Bid
@@ -28,15 +29,16 @@ async def count_active_bids_for_participant(
 
 async def list_my_bids(
     session: AsyncSession, participant_ids: list[uuid.UUID]
-) -> list[tuple[Bid, str]]:
-    """Returns each bid alongside its auction's title — the My Bids page needs a real name to
-    show per row, not a bare auction id, especially now that one person can have many bids."""
+) -> list[tuple[Bid, Auction]]:
+    """Returns each bid alongside its auction (with images and result loaded) — the My Bids
+    page shows the prize photo, the countdown and, once settled, the outcome per draw."""
     if not participant_ids:
         return []
     stmt = (
-        select(Bid, Auction.title)
+        select(Bid, Auction)
         .join(Auction, Bid.auction_id == Auction.id)
+        .options(selectinload(Auction.images), selectinload(Auction.result))
         .where(Bid.participant_id.in_(participant_ids))
         .order_by(Bid.submitted_at.desc())
     )
-    return [(bid, title) for bid, title in (await session.execute(stmt)).all()]
+    return [(bid, auction) for bid, auction in (await session.execute(stmt)).all()]

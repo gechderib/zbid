@@ -16,13 +16,17 @@ import { usePaymentByReference } from "../hooks";
  */
 export function PaymentResultPage() {
   const { reference } = useParams<{ reference: string }>();
-  const { data: payment, isLoading, isError } = usePaymentByReference(reference);
+  const {
+    data: payment,
+    isLoading,
+    isError,
+  } = usePaymentByReference(reference);
 
   if (isLoading) {
     return (
       <div className="mx-auto max-w-sm text-center">
         <Spinner />
-        <p className="text-sm text-ink-500">Checking your payment…</p>
+        <p className="text-body text-fg-muted">Checking your payment…</p>
       </div>
     );
   }
@@ -35,7 +39,13 @@ export function PaymentResultPage() {
     );
   }
 
-  const isPending = !["SUCCESS", "FAILED", "CANCELLED", "EXPIRED", "REFUNDED"].includes(payment.status);
+  const isPending = ![
+    "SUCCESS",
+    "FAILED",
+    "CANCELLED",
+    "EXPIRED",
+    "REFUNDED",
+  ].includes(payment.status);
 
   return (
     <div className="mx-auto max-w-sm">
@@ -43,22 +53,26 @@ export function PaymentResultPage() {
         <CardContent className="flex flex-col items-center gap-3 pt-8 pb-8 text-center">
           {isPending && (
             <>
-              <div className="flex size-16 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+              <div className="flex size-16 items-center justify-center rounded-card-image bg-primary/10 text-primary">
                 <Loader2 className="size-8 animate-spin" />
               </div>
-              <p className="font-display font-semibold text-ink-900">
+              <p className="text-label font-semibold text-fg">
                 Waiting for payment confirmation…
               </p>
-              <p className="text-sm text-ink-500">This usually takes a few seconds.</p>
+              <p className="text-body text-fg-muted">
+                This usually takes a few seconds.
+              </p>
             </>
           )}
           {payment.status === "SUCCESS" && (
             <>
-              <div className="flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-glow">
+              <div className="flex size-16 items-center justify-center rounded-card-image bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="size-8" />
               </div>
-              <p className="font-display font-semibold text-ink-900">Payment confirmed</p>
-              <p className="text-sm text-ink-500">You're in — good luck!</p>
+              <p className="text-label font-semibold text-fg">
+                Payment confirmed
+              </p>
+              <p className="text-body text-fg-muted">You're in — good luck!</p>
               <Button asChild className="mt-2">
                 <a href={`/draws/${payment.purpose_ref_id}`}>View draw</a>
               </Button>
@@ -66,12 +80,15 @@ export function PaymentResultPage() {
           )}
           {["FAILED", "CANCELLED", "EXPIRED"].includes(payment.status) && (
             <>
-              <div className="flex size-16 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+              <div className="flex size-16 items-center justify-center rounded-card-image bg-red-600/10 text-red-700 dark:text-red-400">
                 <XCircle className="size-8" />
               </div>
-              <p className="font-display font-semibold text-ink-900">Payment not completed</p>
-              <p className="text-sm text-ink-500">
-                Status: {payment.status.toLowerCase()}. You can try joining again.
+              <p className="text-label font-semibold text-fg">
+                Payment not completed
+              </p>
+              <p className="text-body text-fg-muted">
+                Status: {payment.status.toLowerCase()}. You can try joining
+                again.
               </p>
               <Button asChild variant="outline" className="mt-2">
                 <a href={`/draws/${payment.purpose_ref_id}`}>Back to draw</a>

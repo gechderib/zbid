@@ -1,44 +1,78 @@
-import { useEffect, useState } from "react";
+import { Clock } from "lucide-react";
+
+import { cn } from "@/lib/cn";
+import { type TimerStage, useCountdown } from "@/lib/useCountdown";
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+const LABEL_CLASS: Record<TimerStage, string> = {
+  calm: "h-7 rounded-full bg-chip px-2.5 font-medium",
+  warm: "h-7 rounded-full bg-accent-warm/10 px-2.5 font-medium",
+  hot: "",
+  final: "",
+};
+
+const STAGE_CLASS: Record<TimerStage, string> = {
+  calm: "text-fg",
+  warm: "text-accent-warm",
+  hot: "h-7 rounded-full bg-accent-warm/10 px-2.5 font-semibold text-accent-warm",
+  final:
+    "h-7 rounded-full bg-accent-warm/10 px-2.5 font-semibold text-accent-warm ring-1 ring-inset ring-accent-warm/35",
+};
 
 /**
  * Purely cosmetic — ticks locally between refetches but never decides auction state itself.
  * The backend's `status` field is always the source of truth (docs/architecture.md §5); this
  * only formats "time remaining until `target`" for display, and re-syncs automatically
  * whenever `target` changes (e.g. after a TanStack Query refetch following auto-extension).
+ *
+ * Always `02d 14h 09m 31s`, tabular numerals. Stages: more than 24 h = text color; under
+ * 24 h = warm text; under 1 h = warm tinted pill; final 5 min = pill with an edge and a
+ * pulsing dot, announced once to screen readers. `urgent` forces at least the warm stage.
  */
-export function CountdownTimer({ target }: { target: string }) {
-  const [now, setNow] = useState(() => Date.now());
+export function CountdownTimer({
+  target,
+  urgent,
+  showIcon = true,
+  label = false,
+  className,
+}: {
+  target: string;
+  urgent?: boolean;
+  /** Off where the caller already draws its own clock icon. */
+  showIcon?: boolean;
+  /** Always draw the time as a label (pill): neutral when calm, warm as the end nears, louder
+   * in the last hour. Without it only the last hour gets a pill. */
+  label?: boolean;
+  className?: string;
+}) {
+  const { ended, days, hours, minutes, seconds, stage: baseStage } = useCountdown(target);
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const diffMs = new Date(target).getTime() - now;
-  if (diffMs <= 0) {
-    return <span className="font-medium text-ink-500">Closed</span>;
+  if (ended) {
+    return <span className={cn("text-timer text-fg-muted", className)}>Closed</span>;
   }
 
-  const totalSeconds = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-
-  const parts =
-    days > 0
-      ? [`${days}d`, `${hours}h`, `${minutes}m`]
-      : hours > 0
-        ? [`${hours}h`, `${minutes}m`, `${seconds}s`]
-        : [`${minutes}m`, `${seconds}s`];
-
-  // Under a day left — the one place the countdown breaks from brand navy, so it reads as
-  // urgent rather than just another accent color.
-  const isUrgent = diffMs < 24 * 60 * 60 * 1000;
+  const stage: TimerStage = urgent && baseStage === "calm" ? "warm" : baseStage;
 
   return (
-    <span className={`font-mono font-medium ${isUrgent ? "text-urgent" : "text-brand-700"}`}>
-      {parts.join(" ")}
+    <span
+      className={cn(
+        "tick inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-timer",
+        STAGE_CLASS[stage],
+        label && LABEL_CLASS[stage],
+        className,
+      )}
+    >
+      {showIcon &&
+        (stage === "final" ? (
+          <span className="size-[7px] animate-beat rounded-full bg-current" aria-hidden="true" />
+        ) : (
+          <Clock className="size-3.5" aria-hidden="true" />
+        ))}
+      {`${pad(days)}d ${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`}
+      <span className="sr-only" aria-live="polite">
+        {stage === "final" ? "Less than 5 minutes left" : ""}
+      </span>
     </span>
   );
 }

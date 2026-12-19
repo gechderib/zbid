@@ -42,7 +42,10 @@ function RescheduleForm({
       onSubmit={(e) => {
         e.preventDefault();
         mutation.mutate(
-          { opens_at: new Date(opensAt).toISOString(), closes_at: new Date(closesAt).toISOString() },
+          {
+            opens_at: new Date(opensAt).toISOString(),
+            closes_at: new Date(closesAt).toISOString(),
+          },
           { onSuccess: onDone },
         );
       }}
@@ -79,28 +82,41 @@ function RescheduleForm({
 
 export function AdminAuctionDetailPage() {
   const { auctionId } = useParams<{ auctionId: string }>();
-  const { data: auction, isLoading, isError } = useAdminAuctionDetail(auctionId);
+  const {
+    data: auction,
+    isLoading,
+    isError,
+  } = useAdminAuctionDetail(auctionId);
   const publish = usePublishAuction();
   const cancel = useCancelAuction();
   const postpone = usePostponeAuction();
   const [showReschedule, setShowReschedule] = useState(false);
 
   if (isLoading) return <Spinner />;
-  if (isError || !auction) return <p className="text-sm text-red-600">Couldn't load this draw.</p>;
+  if (isError || !auction)
+    return (
+      <p className="text-sm text-red-700 dark:text-red-400">
+        Couldn't load this draw.
+      </p>
+    );
 
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold text-slate-900">{auction.title}</h1>
-          <p className="text-sm text-slate-500">{auction.slug}</p>
+          <h1 className="text-xl font-semibold text-fg">{auction.title}</h1>
+          <p className="text-sm text-fg-muted">{auction.slug}</p>
         </div>
         <AuctionStatusBadge status={auction.status} />
       </div>
 
       <div className="flex flex-wrap gap-2">
         {auction.status === "DRAFT" && (
-          <Button size="sm" isLoading={publish.isPending} onClick={() => publish.mutate(auction.id)}>
+          <Button
+            size="sm"
+            isLoading={publish.isPending}
+            onClick={() => publish.mutate(auction.id)}
+          >
             Publish
           </Button>
         )}
@@ -129,14 +145,18 @@ export function AdminAuctionDetailPage() {
           </Button>
         )}
         {auction.status === "POSTPONED" && !showReschedule && (
-          <Button size="sm" variant="outline" onClick={() => setShowReschedule(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setShowReschedule(true)}
+          >
             Reschedule
           </Button>
         )}
       </div>
 
       {showReschedule && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="rounded-xl border border-card-border bg-card p-4">
           <RescheduleForm
             auctionId={auction.id}
             currentOpensAt={auction.opens_at}
@@ -146,59 +166,72 @@ export function AdminAuctionDetailPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 rounded-xl border border-card-border bg-card p-4 sm:grid-cols-4">
         <div>
-          <p className="text-xs uppercase text-slate-400">Service fee</p>
-          <p className="font-medium text-slate-900">
+          <p className="text-xs uppercase text-fg-muted">Service fee</p>
+          <p className="font-medium text-fg">
             {formatAmount(auction.participation_fee)} {auction.currency}
           </p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Opens</p>
-          <p className="font-medium text-slate-900">{new Date(auction.opens_at).toLocaleString()}</p>
+          <p className="text-xs uppercase text-fg-muted">Opens</p>
+          <p className="font-medium text-fg">
+            {new Date(auction.opens_at).toLocaleString()}
+          </p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Closes</p>
-          <p className="font-medium text-slate-900">{new Date(auction.closes_at).toLocaleString()}</p>
+          <p className="text-xs uppercase text-fg-muted">Closes</p>
+          <p className="font-medium text-fg">
+            {new Date(auction.closes_at).toLocaleString()}
+          </p>
         </div>
         <div>
-          <p className="text-xs uppercase text-slate-400">Participants</p>
-          <p className="font-medium text-slate-900">{auction.participants.length}</p>
+          <p className="text-xs uppercase text-fg-muted">Participants</p>
+          <p className="font-medium text-fg">{auction.participants.length}</p>
         </div>
         {auction.rules && (
           <>
             <div>
-              <p className="text-xs uppercase text-slate-400">Bid range</p>
-              <p className="font-medium text-slate-900">
+              <p className="text-xs uppercase text-fg-muted">Bid range</p>
+              <p className="font-medium text-fg">
                 {auction.rules.min_bid}–{auction.rules.max_bid}
               </p>
             </div>
             <div>
-              <p className="text-xs uppercase text-slate-400">Max bids/person</p>
-              <p className="font-medium text-slate-900">
-                {auction.rules.allow_multiple_bids ? auction.rules.max_bids_per_user : 1}
+              <p className="text-xs uppercase text-fg-muted">Max bids/person</p>
+              <p className="font-medium text-fg">
+                {auction.rules.allow_multiple_bids
+                  ? auction.rules.max_bids_per_user
+                  : 1}
               </p>
             </div>
             <div>
-              <p className="text-xs uppercase text-slate-400">No-winner policy</p>
-              <p className="font-medium text-slate-900">{auction.rules.no_winner_policy}</p>
+              <p className="text-xs uppercase text-fg-muted">
+                No-winner policy
+              </p>
+              <p className="font-medium text-fg">
+                {auction.rules.no_winner_policy}
+              </p>
             </div>
             <div>
-              <p className="text-xs uppercase text-slate-400">Tie-break</p>
-              <p className="font-medium text-slate-900">{auction.rules.tie_breaking_policy}</p>
+              <p className="text-xs uppercase text-fg-muted">Tie-break</p>
+              <p className="font-medium text-fg">
+                {auction.rules.tie_breaking_policy}
+              </p>
             </div>
           </>
         )}
       </div>
 
       {auction.result && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="mb-2 font-semibold text-slate-900">Result</h2>
-          <p className="text-sm text-slate-600">
-            Policy applied: {auction.result.policy_applied} · {auction.result.qualifying_bid_count}{" "}
-            qualifying of {auction.result.total_bid_count} total bids
+        <div className="rounded-xl border border-card-border bg-card p-4">
+          <h2 className="mb-2 font-semibold text-fg">Result</h2>
+          <p className="text-sm text-fg">
+            Policy applied: {auction.result.policy_applied} ·{" "}
+            {auction.result.qualifying_bid_count} qualifying of{" "}
+            {auction.result.total_bid_count} total bids
           </p>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-fg">
             Winning amount:{" "}
             {auction.result.winning_amount
               ? `${formatAmount(auction.result.winning_amount)} ${auction.currency}`
@@ -208,24 +241,28 @@ export function AdminAuctionDetailPage() {
       )}
 
       <div>
-        <h2 className="mb-2 font-semibold text-slate-900">Participants</h2>
+        <h2 className="mb-2 font-semibold text-fg">Participants</h2>
         {auction.participants.length === 0 ? (
-          <p className="text-sm text-slate-500">No one has joined this draw yet.</p>
+          <p className="text-sm text-fg-muted">
+            No one has joined this draw yet.
+          </p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-hidden rounded-xl border border-card-border bg-card">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+              <thead className="border-b border-card-border bg-chip text-xs uppercase tracking-wide text-fg-muted">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Contact</th>
                   <th className="px-4 py-2.5 font-medium">Joined</th>
                   <th className="px-4 py-2.5 font-medium">Bids</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-card-border">
                 {auction.participants.map((p) => (
                   <tr key={p.user_id}>
-                    <td className="px-4 py-2.5 text-slate-700">{p.phone ?? p.email ?? p.user_id}</td>
-                    <td className="px-4 py-2.5 text-slate-600">
+                    <td className="px-4 py-2.5 text-fg">
+                      {p.phone ?? p.email ?? p.user_id}
+                    </td>
+                    <td className="px-4 py-2.5 text-fg">
                       {new Date(p.joined_at).toLocaleString()}
                     </td>
                     <td className="px-4 py-2.5">
@@ -235,10 +272,10 @@ export function AdminAuctionDetailPage() {
                             key={b.id}
                             className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                               b.id === auction.result?.winning_bid_id
-                                ? "bg-amber-100 text-amber-800"
+                                ? "bg-primary/10 text-primary"
                                 : b.status === "ACTIVE"
-                                  ? "bg-slate-100 text-slate-700"
-                                  : "bg-slate-50 text-slate-400 line-through"
+                                  ? "bg-chip text-fg"
+                                  : "bg-chip text-fg-muted line-through"
                             }`}
                           >
                             {formatAmount(b.amount)}

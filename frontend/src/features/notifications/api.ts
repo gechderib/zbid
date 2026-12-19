@@ -8,6 +8,8 @@ export async function listNotifications(): Promise<Notification[]> {
 }
 
 export async function markNotificationRead(id: string): Promise<Notification> {
-  const res = await apiClient.post<Notification>(`/me/notifications/${id}/read`);
+  const res = await apiClient.post<Notification>(
+    `/me/notifications/${id}/read`,
+  );
   return res.data;
 }

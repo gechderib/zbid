@@ -43,12 +43,33 @@ async def list_auctions(
     limit: int,
     offset: int,
 ) -> list[Auction]:
-    stmt = select(Auction).order_by(Auction.opens_at.desc()).limit(limit).offset(offset)
+    stmt = (
+        select(Auction)
+        .options(selectinload(Auction.images))
+        .order_by(Auction.opens_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
     if status:
         stmt = stmt.where(Auction.status == status)
     if search:
         stmt = stmt.where(Auction.title.ilike(f"%{search}%"))
     return list((await session.execute(stmt)).scalars().all())
+
+
+async def count_active_bids(
+    session: AsyncSession, auction_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """Active bids per auction, for the card's "14 bids" count. The count is public by design;
+    the amounts never are (lowest-unique-bid)."""
+    if not auction_ids:
+        return {}
+    stmt = (
+        select(Bid.auction_id, func.count())
+        .where(Bid.auction_id.in_(auction_ids), Bid.status == "ACTIVE")
+        .group_by(Bid.auction_id)
+    )
+    return {auction_id: n for auction_id, n in (await session.execute(stmt)).all()}
 
 
 async def list_admin_auctions(

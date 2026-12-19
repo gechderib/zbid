@@ -21,7 +21,9 @@ const rules: RuleSnapshot = {
   winner_claim_deadline_hours: 72,
 };
 
-function renderForm(overrides: Partial<Parameters<typeof BidBatchForm>[0]> = {}) {
+function renderForm(
+  overrides: Partial<Parameters<typeof BidBatchForm>[0]> = {},
+) {
   const queryClient = new QueryClient();
   render(
     <QueryClientProvider client={queryClient}>

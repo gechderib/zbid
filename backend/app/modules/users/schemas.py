@@ -16,6 +16,7 @@ class UserRead(BaseModel):
     mfa_enabled: bool
     has_password: bool
     roles: list[str]
+    display_name: str | None = None
 
 
 # ---- Admin ----

@@ -9,6 +9,8 @@ export interface AuctionListItem {
   opens_at: string;
   closes_at: string;
   winning_amount: string | null;
+  image_url?: string | null;
+  bid_count?: number;
 }
 
 export interface RuleSnapshot {

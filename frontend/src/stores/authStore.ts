@@ -8,6 +8,7 @@ export interface CurrentUser {
   mfa_enabled: boolean;
   has_password: boolean;
   roles: string[];
+  display_name?: string | null;
 }
 
 interface AuthState {

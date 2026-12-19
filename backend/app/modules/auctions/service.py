@@ -316,13 +316,25 @@ async def get_auction_detail(
         opens_at=auction.opens_at,
         closes_at=auction.closes_at,
         description=auction.description,
-        image_urls=[],
+        image_urls=image_urls_for(auction),
         rules=RuleSnapshotRead.model_validate(auction.rule_snapshot)
         if auction.rule_snapshot
         else None,
         participant_count=participant_count,
         my_participation=my_participation,
     )
+
+
+def image_url_for(storage_key: str) -> str:
+    """`storage_key` is either an absolute URL or a site path ("/prizes/bike.jpg") served by
+    the frontend's static files; both are returned as-is. A bare key gets a leading slash."""
+    if storage_key.startswith(("http://", "https://", "/")):
+        return storage_key
+    return f"/{storage_key}"
+
+
+def image_urls_for(auction: Auction) -> list[str]:
+    return [image_url_for(img.storage_key) for img in sorted(auction.images, key=lambda i: i.position)]
 
 
 async def list_public_auctions(
@@ -338,9 +350,14 @@ async def list_public_auctions(
     completed_ids = [a.id for a in visible if a.status == "COMPLETED"]
     results_by_auction = await auctions_repo.get_results_for_auctions(session, completed_ids)
 
+    bid_counts = await auctions_repo.count_active_bids(session, [a.id for a in visible])
+
     items = []
     for auction in visible:
         item = AuctionListItem.model_validate(auction)
+        item.bid_count = bid_counts.get(auction.id, 0)
+        urls = image_urls_for(auction)
+        item.image_url = urls[0] if urls else None
         result = results_by_auction.get(auction.id)
         item.winning_amount = result.winning_amount if result else None
         items.append(item)
