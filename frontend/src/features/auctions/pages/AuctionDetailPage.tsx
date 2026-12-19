@@ -80,7 +80,7 @@ export function AuctionDetailPage() {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat icon={Clock} label={isOpen ? "Closes in" : "Opens in"} tone="brand">
-          <CountdownTimer target={isOpen ? auction.closes_at : auction.opens_at} />
+          <CountdownTimer target={isOpen ? auction.closes_at : auction.opens_at} showIcon={false} />
         </Stat>
         <Stat icon={Users} label="Participants" tone="neutral">
           {auction.participant_count}

@@ -64,7 +64,7 @@ export function AuctionCard({ auction }: { auction: AuctionListItem }) {
             {(isLive || isUpcoming) && (
               <span className="flex items-center gap-1 text-xs text-ink/50">
                 <Clock className="size-3.5" aria-hidden="true" />
-                <CountdownTimer target={isLive ? auction.closes_at : auction.opens_at} />
+                <CountdownTimer target={isLive ? auction.closes_at : auction.opens_at} showIcon={false} />
               </span>
             )}
           </div>

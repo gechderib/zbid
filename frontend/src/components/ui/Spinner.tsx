@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 export function Spinner({ className }: { className?: string }) {
   return (
     <div className="flex items-center justify-center py-10" role="status" aria-label="Loading">
-      <Loader2 className={cn("size-6 animate-spin text-brand-600", className)} />
+      <Loader2 className={cn("size-6 animate-spin text-primary", className)} />
     </div>
   );
 }

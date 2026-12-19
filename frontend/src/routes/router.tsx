@@ -30,6 +30,16 @@ import { NotFoundPage } from "./NotFoundPage";
 import { ProtectedRoute } from "./ProtectedRoute";
 
 export const router = createBrowserRouter([
+  // Dev-only UI kit page. `import.meta.env.DEV` is a build-time constant, so the page (and its
+  // dynamic import) is stripped from production bundles.
+  ...(import.meta.env.DEV
+    ? [
+        {
+          path: "/_kit",
+          lazy: async () => ({ Component: (await import("./KitPage")).KitPage }),
+        },
+      ]
+    : []),
   {
     path: "/",
     element: <MainLayout />,

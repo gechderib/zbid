@@ -1,11 +1,33 @@
 import type { Config } from "tailwindcss";
 
+// Theme B (ceramic light / graphite dark). Every semantic color below reads a CSS variable
+// defined in src/styles/globals.css (`:root` = light, `[data-theme="dark"]` = dark), so
+// components never need `dark:` variants for these. Solid colors hold bare "R G B" channels so
+// opacity modifiers (`bg-primary/50`) work; translucent ones (card, glass, chip…) hold a whole
+// color and therefore don't take a modifier.
+const channels = (name: string) => `rgb(var(--${name}) / <alpha-value>)`;
+const whole = (name: string) => `var(--${name})`;
+
 export default {
-  darkMode: "class",
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
+        // ── Theme B semantic tokens (use these in all new code) ──
+        fg: { DEFAULT: channels("fg"), muted: channels("fg-muted") },
+        primary: { DEFAULT: channels("primary"), on: channels("on-primary") },
+        "accent-warm": channels("accent-warm"),
+        live: channels("live"),
+        card: { DEFAULT: whole("card"), border: whole("card-border") },
+        chip: whole("chip"),
+        field: whole("field"),
+        glass: whole("glass"),
+        header: whole("header"),
+        selected: whole("selected"),
+        photo: whole("photo"),
+
+        // ── Legacy navy/gold palette — still used by features not yet migrated ──
         // Primary brand scale — midnight navy, exact to spec (#0F182B at 700, the shade
         // buttons/headings/the bottom bar actually render in); lighter steps are pale navy
         // washes for subtle badges/hovers, darker steps for deep shadows and gradients.
@@ -60,19 +82,47 @@ export default {
         urgent: "#e7000b",
       },
       fontFamily: {
-        // Matches the reference site's exact font pairing (DM Sans body / Outfit display),
-        // with the same Ethiopic fallback for Amharic text.
-        sans: ["'DM Sans'", "'Noto Sans Ethiopic'", "system-ui", "sans-serif"],
-        display: ["'Outfit'", "'Noto Sans Ethiopic'", "system-ui", "sans-serif"],
+        // One family for everything (spec: Plus Jakarta Sans 400/500/600), with the Ethiopic
+        // fallback kept for Amharic text. `display` is an alias so existing `font-display`
+        // headings land on the same face.
+        sans: ["'Plus Jakarta Sans'", "-apple-system", "Inter", "'Noto Sans Ethiopic'", "sans-serif"],
+        display: ["'Plus Jakarta Sans'", "-apple-system", "Inter", "'Noto Sans Ethiopic'", "sans-serif"],
+      },
+      // Type scale from the spec: [size, { lineHeight, letterSpacing, fontWeight }].
+      fontSize: {
+        title: ["30px", { lineHeight: "36px", letterSpacing: "-0.6px", fontWeight: "600" }],
+        "card-title": ["17px", { lineHeight: "22px", letterSpacing: "-0.2px", fontWeight: "500" }],
+        label: ["15px", { lineHeight: "20px", fontWeight: "500" }],
+        body: ["13px", { lineHeight: "18px", fontWeight: "400" }],
+        timer: ["13px", { lineHeight: "18px", fontWeight: "500" }],
+        badge: ["13px", { lineHeight: "18px", fontWeight: "500" }],
+        "chip-label": ["14px", { lineHeight: "20px", fontWeight: "500" }],
+        button: ["14px", { lineHeight: "20px", fontWeight: "500" }],
+        caption: ["12px", { lineHeight: "16px", fontWeight: "400" }],
+        "tab-label": ["10px", { lineHeight: "12px", fontWeight: "500" }],
       },
       boxShadow: {
-        // A warm gold ambient glow under navy buttons/cards/tiles — the "shine" navy itself
-        // can't provide on its own.
+        card: "var(--shadow-card)",
+        "card-hover": "var(--shadow-card-hover)",
+        // Legacy gold glow — still referenced by unmigrated features. Remove with them.
         glow: "0 0 0 1px rgba(237,180,23,0.18), 0 8px 24px -8px rgba(237,180,23,0.45)",
-        card: "0 1px 2px rgba(15,24,43,0.04), 0 8px 24px -12px rgba(15,24,43,0.12)",
-        "card-hover": "0 2px 4px rgba(15,24,43,0.06), 0 20px 40px -16px rgba(15,24,43,0.22)",
       },
+      backdropBlur: {
+        glass: "20px",
+        "tab-bar": "24px",
+        header: "18px",
+        card: "16px",
+      },
+      // Product photos always crop to 4:3 (336 × 252 inside the 350 card).
+      aspectRatio: { photo: "4 / 3" },
+      // Spec values that fall between Tailwind's default steps: card padding 7, card body
+      // padding 9, chip horizontal padding 18.
+      spacing: { 1.75: "7px", 2.25: "9px", 4.5: "18px" },
+      // Fixed sizes from the spec (mobile 390 × 844 layout).
+      width: { card: "350px", button: "124px" },
+      height: { photo: "250px", header: "124px", "tab-bar": "64px", chip: "36px", badge: "30px" },
       backgroundImage: {
+        app: "var(--app-bg)",
         "mesh-brand":
           "radial-gradient(at 15% 20%, rgba(237,180,23,0.25) 0, transparent 55%), radial-gradient(at 85% 10%, rgba(242,203,99,0.18) 0, transparent 50%), radial-gradient(at 50% 90%, rgba(15,24,43,0.55) 0, transparent 55%)",
         "grid-pattern":
@@ -89,6 +139,15 @@ export default {
       },
       borderRadius: {
         "4xl": "2rem",
+        phone: "44px",
+        card: "32px",
+        "card-image": "24px",
+        button: "20px",
+        chip: "18px",
+        badge: "15px",
+        "icon-button": "22px",
+        heart: "18px",
+        "tab-bar": "32px",
       },
       keyframes: {
         "fade-in-up": {

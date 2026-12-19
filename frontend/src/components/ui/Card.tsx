@@ -10,11 +10,8 @@ export function Card({
   return (
     <div
       className={cn(
-        // Large, soft rounding (3xl) matches the reference site's bigger card-radius
-        // language more closely than a tighter 2xl.
-        "rounded-3xl border border-cream-300/70 bg-cream-50 shadow-card transition-all duration-300 ease-out",
-        interactive &&
-          "hover:-translate-y-1 hover:border-brand-200 hover:shadow-card-hover",
+        "rounded-card border border-card-border bg-card shadow-card backdrop-blur-card transition-[transform,box-shadow] duration-300 ease-out",
+        interactive && "hover:-translate-y-1 hover:shadow-card-hover",
         className,
       )}
       {...props}
@@ -31,7 +28,5 @@ export function CardContent({ className, ...props }: HTMLAttributes<HTMLDivEleme
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h3 className={cn("font-display text-base font-semibold text-ink", className)} {...props} />
-  );
+  return <h3 className={cn("text-card-title text-fg", className)} {...props} />;
 }
