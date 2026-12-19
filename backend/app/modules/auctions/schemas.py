@@ -44,6 +44,10 @@ class AuctionListItem(BaseModel):
     # Populated only for COMPLETED auctions, so the Draws page's "Past Draws" tab can show the
     # winning amount without a per-item results fetch.
     winning_amount: Decimal | None = None
+    # First image (lowest `position`), for the card; the detail view carries all of them.
+    image_url: str | None = None
+    # Active bids placed so far. The count is public; the amounts are not.
+    bid_count: int = 0
 
 
 class ParticipationStatus(BaseModel):

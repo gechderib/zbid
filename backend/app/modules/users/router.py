@@ -44,11 +44,16 @@ def _to_user_read(user: User) -> UserRead:
         mfa_enabled=user.mfa_enabled,
         has_password=user.password_hash is not None,
         roles=users_repo.user_role_names(user),
+        display_name=user.profile.display_name if user.profile else None,
     )
 
 
 @router.get("", response_model=UserRead)
-async def get_me(user: User = Depends(get_current_user)) -> UserRead:
+async def get_me(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db_session),
+) -> UserRead:
+    await session.refresh(user, ["profile"])
     return _to_user_read(user)
 
 
@@ -58,6 +63,7 @@ async def update_me(
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db_session),
 ) -> UserRead:
+    await session.refresh(user, ["profile"])
     if user.profile is not None:
         if data.display_name is not None:
             user.profile.display_name = data.display_name
@@ -66,6 +72,7 @@ async def update_me(
         if data.timezone is not None:
             user.profile.timezone = data.timezone
     await session.commit()
+    await session.refresh(user, ["profile"])
     return _to_user_read(user)
 
 
