@@ -31,6 +31,7 @@ from app.db import (
 from app.db.session import AsyncSessionLocal
 from app.modules.auctions.models import (
     Auction,
+    AuctionImage,
     AuctionParticipant,
     AuctionResult,
     AuctionRuleSnapshot,
@@ -43,6 +44,41 @@ logger = get_logger(__name__)
 _DEMO_SLUG_PREFIX = "demo-"
 _ADMIN_EMAIL = "demo-admin@zbid.et"
 _BIDDER_EMAILS = [f"demo-bidder-{i}@zbid.et" for i in range(1, 6)]
+
+# Prize photos shipped with the frontend (frontend/public/static/images), keyed by demo slug.
+# `storage_key` is a site path the frontend serves as-is (see auctions.service.image_url_for).
+_DEMO_PHOTOS = {
+    f"{_DEMO_SLUG_PREFIX}live-1": ("/static/images/iphone.jpg", "iPhone 16 Pro Max in Rose Gold"),
+    f"{_DEMO_SLUG_PREFIX}live-2": ("/static/images/samsung.jpg", "Samsung Galaxy S26 Ultra"),
+}
+
+
+async def _ensure_demo_photos(session: AsyncSession) -> int:
+    """Gives each demo draw its photo if it has none. Runs even when the demo data already
+    exists, so an older database picks the photos up without being reseeded."""
+    added = 0
+    for slug, (storage_key, alt_text) in _DEMO_PHOTOS.items():
+        auction = (
+            await session.execute(select(Auction).where(Auction.slug == slug))
+        ).scalar_one_or_none()
+        if auction is None:
+            continue
+        has_image = (
+            await session.execute(
+                select(AuctionImage.id).where(AuctionImage.auction_id == auction.id).limit(1)
+            )
+        ).first()
+        if has_image is not None:
+            continue
+        session.add(
+            AuctionImage(
+                auction_id=auction.id, storage_key=storage_key, position=1, alt_text=alt_text
+            )
+        )
+        added += 1
+    if added:
+        await session.commit()
+    return added
 
 
 async def _get_or_create_user(session: AsyncSession, email: str, *, display_name: str) -> User:
@@ -131,7 +167,8 @@ async def seed_demo_data() -> None:
             )
         ).scalar_one_or_none()
         if already_seeded is not None:
-            logger.info("demo_data.already_seeded")
+            photos = await _ensure_demo_photos(session)
+            logger.info("demo_data.already_seeded", photos_added=photos)
             return
 
         admin = await _get_or_create_user(session, _ADMIN_EMAIL, display_name="Demo Admin")
@@ -147,18 +184,18 @@ async def seed_demo_data() -> None:
         # ---- Live now (OPEN) ----
         live_specs = [
             (
-                "Flagship Smartphone 256GB",
+                "iPhone 16 Pro Max - Rose Gold",
                 "50.00",
                 "150.00",
                 "5000.00",
                 "Brand new, sealed in box, with full manufacturer warranty.",
             ),
             (
-                "Weekend Mountain Bike",
+                "Samsung Galaxy S26 Ultra 256GB",
                 "15.00",
                 "30.00",
                 "800.00",
-                "A trail-ready mountain bike, perfect for weekend rides.",
+                "Brand new, sealed in box, with full manufacturer warranty.",
             ),
         ]
         for i, (title, fee, prize_value, max_bid, description) in enumerate(live_specs):
@@ -272,6 +309,7 @@ async def seed_demo_data() -> None:
             )
 
         await session.commit()
+        await _ensure_demo_photos(session)
 
     logger.info(
         "demo_data.seeded",
