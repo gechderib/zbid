@@ -1,7 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router-dom";
 
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -10,30 +9,41 @@ import { setAccessToken } from "@/lib/apiClient";
 import { useAuthStore } from "@/stores/authStore";
 
 import { login, verifyMfa } from "../api";
-import { loginSchema, mfaCodeSchema, type LoginFormValues, type MfaCodeFormValues } from "../schemas";
+import {
+  loginSchema,
+  mfaCodeSchema,
+  type LoginFormValues,
+  type MfaCodeFormValues,
+} from "../schemas";
 import { isMfaRequired } from "../types";
 import { PhoneField } from "./PhoneField";
 
-export function LoginForm() {
-  const navigate = useNavigate();
+export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   const setUser = useAuthStore((s) => s.setUser);
   const [mfaToken, setMfaToken] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const credentialsForm = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
-  const mfaForm = useForm<MfaCodeFormValues>({ resolver: zodResolver(mfaCodeSchema) });
+  const credentialsForm = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+  });
+  const mfaForm = useForm<MfaCodeFormValues>({
+    resolver: zodResolver(mfaCodeSchema),
+  });
 
   async function onSubmitCredentials(values: LoginFormValues) {
     setServerError(null);
     try {
-      const result = await login({ phone: values.phone, password: values.password });
+      const result = await login({
+        phone: values.phone,
+        password: values.password,
+      });
       if (isMfaRequired(result)) {
         setMfaToken(result.mfa_token);
         return;
       }
       setAccessToken(result.access_token);
       setUser(result.user);
-      navigate("/", { replace: true });
+      onSuccess();
     } catch {
       setServerError("Invalid phone number or password.");
     }
@@ -43,10 +53,13 @@ export function LoginForm() {
     if (!mfaToken) return;
     setServerError(null);
     try {
-      const result = await verifyMfa({ mfa_token: mfaToken, code: values.code });
+      const result = await verifyMfa({
+        mfa_token: mfaToken,
+        code: values.code,
+      });
       setAccessToken(result.access_token);
       setUser(result.user);
-      navigate("/", { replace: true });
+      onSuccess();
     } catch {
       setServerError("That code didn't work. Please try again.");
     }
@@ -70,7 +83,11 @@ export function LoginForm() {
           />
           <FieldError>{mfaForm.formState.errors.code?.message}</FieldError>
         </div>
-        <Button type="submit" isLoading={mfaForm.formState.isSubmitting} className="w-full">
+        <Button
+          type="submit"
+          isLoading={mfaForm.formState.isSubmitting}
+          className="w-full"
+        >
           Verify
         </Button>
       </form>
@@ -78,11 +95,15 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={credentialsForm.handleSubmit(onSubmitCredentials)} className="space-y-4">
+    <form
+      onSubmit={credentialsForm.handleSubmit(onSubmitCredentials)}
+      className="space-y-4"
+    >
       {serverError && <Alert variant="error">{serverError}</Alert>}
       <PhoneField
         register={credentialsForm.register("phone")}
         error={credentialsForm.formState.errors.phone?.message}
+        invalid={Boolean(serverError)}
       />
       <div>
         <Label htmlFor="password">Password</Label>
@@ -90,11 +111,22 @@ export function LoginForm() {
           id="password"
           autoComplete="current-password"
           maxLength={15}
+          aria-invalid={
+            Boolean(credentialsForm.formState.errors.password) ||
+            Boolean(serverError)
+          }
           {...credentialsForm.register("password")}
         />
-        <FieldError>{credentialsForm.formState.errors.password?.message}</FieldError>
+        <FieldError>
+          {credentialsForm.formState.errors.password?.message}
+        </FieldError>
       </div>
-      <Button type="submit" isLoading={credentialsForm.formState.isSubmitting} className="w-full">
+      <Button
+        type="submit"
+        size="lg"
+        isLoading={credentialsForm.formState.isSubmitting}
+        className="w-full"
+      >
         Log in
       </Button>
     </form>

@@ -16,7 +16,11 @@ import { usePaymentByReference } from "../hooks";
  */
 export function PaymentResultPage() {
   const { reference } = useParams<{ reference: string }>();
-  const { data: payment, isLoading, isError } = usePaymentByReference(reference);
+  const {
+    data: payment,
+    isLoading,
+    isError,
+  } = usePaymentByReference(reference);
 
   if (isLoading) {
     return (
@@ -35,7 +39,13 @@ export function PaymentResultPage() {
     );
   }
 
-  const isPending = !["SUCCESS", "FAILED", "CANCELLED", "EXPIRED", "REFUNDED"].includes(payment.status);
+  const isPending = ![
+    "SUCCESS",
+    "FAILED",
+    "CANCELLED",
+    "EXPIRED",
+    "REFUNDED",
+  ].includes(payment.status);
 
   return (
     <div className="mx-auto max-w-sm">
@@ -49,7 +59,9 @@ export function PaymentResultPage() {
               <p className="text-label font-semibold text-fg">
                 Waiting for payment confirmation…
               </p>
-              <p className="text-body text-fg-muted">This usually takes a few seconds.</p>
+              <p className="text-body text-fg-muted">
+                This usually takes a few seconds.
+              </p>
             </>
           )}
           {payment.status === "SUCCESS" && (
@@ -57,7 +69,9 @@ export function PaymentResultPage() {
               <div className="flex size-16 items-center justify-center rounded-card-image bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
                 <CheckCircle2 className="size-8" />
               </div>
-              <p className="text-label font-semibold text-fg">Payment confirmed</p>
+              <p className="text-label font-semibold text-fg">
+                Payment confirmed
+              </p>
               <p className="text-body text-fg-muted">You're in — good luck!</p>
               <Button asChild className="mt-2">
                 <a href={`/draws/${payment.purpose_ref_id}`}>View draw</a>
@@ -69,9 +83,12 @@ export function PaymentResultPage() {
               <div className="flex size-16 items-center justify-center rounded-card-image bg-red-600/10 text-red-700 dark:text-red-400">
                 <XCircle className="size-8" />
               </div>
-              <p className="text-label font-semibold text-fg">Payment not completed</p>
+              <p className="text-label font-semibold text-fg">
+                Payment not completed
+              </p>
               <p className="text-body text-fg-muted">
-                Status: {payment.status.toLowerCase()}. You can try joining again.
+                Status: {payment.status.toLowerCase()}. You can try joining
+                again.
               </p>
               <Button asChild variant="outline" className="mt-2">
                 <a href={`/draws/${payment.purpose_ref_id}`}>Back to draw</a>

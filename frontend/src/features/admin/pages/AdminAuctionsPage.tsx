@@ -63,10 +63,18 @@ export function AdminAuctionsPage() {
       </div>
 
       {isLoading && <Spinner />}
-      {isError && <p className="text-sm text-red-700 dark:text-red-400">Couldn't load auctions.</p>}
+      {isError && (
+        <p className="text-sm text-red-700 dark:text-red-400">
+          Couldn't load auctions.
+        </p>
+      )}
 
       {data && data.items.length === 0 && (
-        <EmptyState icon={Gavel} title="No auctions found" description="Try a different filter, or create one." />
+        <EmptyState
+          icon={Gavel}
+          title="No auctions found"
+          description="Try a different filter, or create one."
+        />
       )}
 
       {data && data.items.length > 0 && (

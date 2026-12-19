@@ -7,7 +7,9 @@ describe("cn", () => {
     for (const size of TYPE_SCALE) {
       expect(cn(`text-${size}`, "text-fg")).toBe(`text-${size} text-fg`);
     }
-    expect(cn("text-button", "text-primary-on")).toBe("text-button text-primary-on");
+    expect(cn("text-button", "text-primary-on")).toBe(
+      "text-button text-primary-on",
+    );
   });
 
   it("still lets a later size or color override an earlier one", () => {

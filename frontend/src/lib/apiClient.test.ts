@@ -20,7 +20,10 @@ describe("refreshAccessToken", () => {
       .spyOn(apiClient, "post")
       .mockResolvedValue({ data: { access_token: "tok-1" } });
 
-    const [a, b] = await Promise.all([refreshAccessToken(), refreshAccessToken()]);
+    const [a, b] = await Promise.all([
+      refreshAccessToken(),
+      refreshAccessToken(),
+    ]);
 
     expect(postSpy).toHaveBeenCalledTimes(1);
     expect(a).toBe("tok-1");

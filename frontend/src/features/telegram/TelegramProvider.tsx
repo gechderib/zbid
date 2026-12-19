@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 
 import type { TelegramWebApp } from "./types";
 
@@ -95,7 +102,11 @@ export function TelegramProvider({ children }: { children: ReactNode }) {
     };
   }, [webApp]);
 
-  return <TelegramContext.Provider value={value}>{children}</TelegramContext.Provider>;
+  return (
+    <TelegramContext.Provider value={value}>
+      {children}
+    </TelegramContext.Provider>
+  );
 }
 
 export function useTelegram(): TelegramContextValue {

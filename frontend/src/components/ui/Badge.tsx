@@ -62,6 +62,8 @@ export function AuctionStatusBadge({ status }: { status: string }) {
 const PHOTO_BADGE = {
   live: { label: "Live", text: "text-fg" },
   special: { label: "Special", text: "text-accent-warm" },
+  upcoming: { label: "Upcoming", text: "text-fg-muted" },
+  completed: { label: "Ended", text: "text-fg-muted" },
   endingSoon: { label: "Ending soon", text: "text-accent-warm" },
 } as const;
 

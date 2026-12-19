@@ -38,3 +38,7 @@ frontend/.vite/
 storage-data/
 pgdata/
 redisdata/
+
+# Playwright
+test-results/
+playwright-report/

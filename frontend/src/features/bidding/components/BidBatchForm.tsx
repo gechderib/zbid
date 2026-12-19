@@ -3,7 +3,7 @@ import { useState } from "react";
 
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
-import { FieldError, Input, Label } from "@/components/ui/Input";
+import { FieldError, Input, Label, TabInput } from "@/components/ui/Input";
 import { useSubmitBidBatch } from "@/features/auctions/hooks";
 import type { RuleSnapshot } from "@/features/auctions/types";
 import { filterPhoneInput } from "@/features/auth/phone";
@@ -11,7 +11,11 @@ import { DirectChargeConfirm } from "@/features/payments/components/DirectCharge
 import { usePaymentMethods } from "@/features/payments/hooks";
 import { getApiErrorMessage } from "@/lib/apiError";
 
-import { exampleAmountFor, filterAmountInput, validateBidAmount } from "../amount";
+import {
+  exampleAmountFor,
+  filterAmountInput,
+  validateBidAmount,
+} from "../amount";
 
 const PHONE_PATTERN = /^[79]\d{8}$/;
 
@@ -78,8 +82,8 @@ export function BidBatchForm({
   if (remaining <= 0) {
     return (
       <Alert variant="info">
-        You've reached the limit of {effectiveMax} bid{effectiveMax === 1 ? "" : "s"} on this
-        draw.
+        You've reached the limit of {effectiveMax} bid
+        {effectiveMax === 1 ? "" : "s"} on this draw.
       </Alert>
     );
   }
@@ -145,7 +149,10 @@ export function BidBatchForm({
     <form onSubmit={handleSubmit} className="space-y-3">
       {mutation.isError && (
         <Alert variant="error">
-          {getApiErrorMessage(mutation.error, "Couldn't submit your bid. Please try again.")}
+          {getApiErrorMessage(
+            mutation.error,
+            "Couldn't submit your bid. Please try again.",
+          )}
         </Alert>
       )}
 
@@ -155,8 +162,8 @@ export function BidBatchForm({
             <div className="flex items-end gap-2">
               <div className="flex-1">
                 <Label htmlFor={`bid-amount-${i}`}>
-                  {amounts.length > 1 ? `Bid ${i + 1}` : "Your bid"} ({rules.min_bid}–
-                  {rules.max_bid})
+                  {amounts.length > 1 ? `Bid ${i + 1}` : "Your bid"} (
+                  {rules.min_bid}–{rules.max_bid})
                 </Label>
                 <Input
                   id={`bid-amount-${i}`}
@@ -196,32 +203,39 @@ export function BidBatchForm({
       )}
 
       <p className="text-caption text-fg-muted">
-        Up to {precision} decimal place{precision === 1 ? "" : "s"} — e.g. {exampleAmount}. The
-        service fee is charged per bid and is non-refundable, win or not.
+        Up to {precision} decimal place{precision === 1 ? "" : "s"} — e.g.{" "}
+        {exampleAmount}. The service fee is charged per bid and is
+        non-refundable, win or not.
       </p>
 
-      <div className="flex items-center justify-between rounded-chip bg-chip px-3 py-2 text-body">
-        <span className="text-fg-muted">
-          {amounts.length} bid{amounts.length === 1 ? "" : "s"} × {serviceFee} {currency}{" "}
-          service fee
-        </span>
-        <span className="font-semibold text-fg">
-          {total} {currency}
-        </span>
+      <div className="border-y border-card-border py-3 text-body">
+        <div className="flex items-center justify-between text-fg-muted">
+          <span>
+            {amounts.length} bid{amounts.length === 1 ? "" : "s"} × {serviceFee}{" "}
+            {currency}
+          </span>
+          <span>Service fee</span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between border-t border-card-border pt-1.5">
+          <span className="font-semibold text-fg">Total due now</span>
+          <span className="tick text-label font-semibold text-fg">
+            {total} {currency}
+          </span>
+        </div>
       </div>
 
       {!showMethods && (
         <button
           type="button"
           onClick={() => setShowMethods(true)}
-          className="text-body font-semibold text-primary hover:text-primary/80"
+          className="text-left text-body font-semibold text-primary hover:text-primary/80"
         >
           Pay instantly with Telebirr, M-Pesa or CBE Birr — no redirect
         </button>
       )}
 
       {showMethods && (
-        <div className="space-y-2.5 rounded-card border border-card-border p-3">
+        <div className="space-y-2.5 rounded-card-image border border-card-border p-3">
           <div className="flex items-center justify-between">
             <Label className="mb-0">Pay with</Label>
             <button
@@ -237,7 +251,9 @@ export function BidBatchForm({
             </button>
           </div>
 
-          {methodsQuery.isLoading && <p className="text-body text-fg-muted">Loading methods…</p>}
+          {methodsQuery.isLoading && (
+            <p className="text-body text-fg-muted">Loading methods…</p>
+          )}
 
           {methodsQuery.data && (
             <div className="flex flex-wrap gap-2">
@@ -261,30 +277,31 @@ export function BidBatchForm({
           {payMethod && (
             <div>
               <Label htmlFor="direct-charge-phone">Phone number</Label>
-              <div className="flex items-stretch gap-2">
-                <span className="flex shrink-0 items-center rounded-chip border border-card-border bg-chip px-3 text-body font-semibold text-fg">
-                  +251
-                </span>
-                <Input
-                  id="direct-charge-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  placeholder="911234567"
-                  className="flex-1"
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(filterPhoneInput(e.target.value));
-                    if (phoneError) setPhoneError(null);
-                  }}
-                />
-              </div>
+              <TabInput
+                tab="+251"
+                id="direct-charge-phone"
+                type="tel"
+                inputMode="numeric"
+                placeholder="911234567"
+                invalid={Boolean(phoneError)}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(filterPhoneInput(e.target.value));
+                  if (phoneError) setPhoneError(null);
+                }}
+              />
               <FieldError>{phoneError ?? undefined}</FieldError>
             </div>
           )}
         </div>
       )}
 
-      <Button type="submit" isLoading={mutation.isPending} size="lg" className="w-full">
+      <Button
+        type="submit"
+        isLoading={mutation.isPending}
+        size="lg"
+        className="w-full sm:w-full"
+      >
         Pay {total} {currency} &amp; bid
       </Button>
     </form>

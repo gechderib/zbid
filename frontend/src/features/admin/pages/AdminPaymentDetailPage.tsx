@@ -7,26 +7,48 @@ import { Spinner } from "@/components/ui/Spinner";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { formatAmount } from "@/lib/money";
 
-import { useAdminPaymentDetail, useReconcilePayment, useRefundPayment } from "../hooks";
+import {
+  useAdminPaymentDetail,
+  useReconcilePayment,
+  useRefundPayment,
+} from "../hooks";
 
-const TERMINAL_STATUSES = new Set(["SUCCESS", "FAILED", "CANCELLED", "EXPIRED", "REFUNDED"]);
+const TERMINAL_STATUSES = new Set([
+  "SUCCESS",
+  "FAILED",
+  "CANCELLED",
+  "EXPIRED",
+  "REFUNDED",
+]);
 
 export function AdminPaymentDetailPage() {
   const { paymentId } = useParams<{ paymentId: string }>();
-  const { data: payment, isLoading, isError } = useAdminPaymentDetail(paymentId);
+  const {
+    data: payment,
+    isLoading,
+    isError,
+  } = useAdminPaymentDetail(paymentId);
   const reconcile = useReconcilePayment();
   const refund = useRefundPayment();
   const [reason, setReason] = useState("");
 
   if (isLoading) return <Spinner />;
-  if (isError || !payment) return <p className="text-sm text-red-700 dark:text-red-400">Couldn't load this payment.</p>;
+  if (isError || !payment)
+    return (
+      <p className="text-sm text-red-700 dark:text-red-400">
+        Couldn't load this payment.
+      </p>
+    );
 
   return (
     <section className="space-y-6">
       <div>
-        <h1 className="text-lg font-semibold text-fg">{payment.internal_reference}</h1>
+        <h1 className="text-lg font-semibold text-fg">
+          {payment.internal_reference}
+        </h1>
         <p className="text-sm text-fg-muted">
-          {payment.purpose} {payment.purpose_ref_id && `· ${payment.purpose_ref_id}`}
+          {payment.purpose}{" "}
+          {payment.purpose_ref_id && `· ${payment.purpose_ref_id}`}
         </p>
       </div>
 
@@ -56,7 +78,9 @@ export function AdminPaymentDetailPage() {
         </div>
         <div>
           <p className="text-xs uppercase text-fg-muted">Method</p>
-          <p className="font-medium text-fg">{payment.payment_method ?? "Hosted redirect"}</p>
+          <p className="font-medium text-fg">
+            {payment.payment_method ?? "Hosted redirect"}
+          </p>
         </div>
         <div>
           <p className="text-xs uppercase text-fg-muted">User</p>
@@ -68,12 +92,16 @@ export function AdminPaymentDetailPage() {
         </div>
         <div>
           <p className="text-xs uppercase text-fg-muted">Initiated</p>
-          <p className="font-medium text-fg">{new Date(payment.initiated_at).toLocaleString()}</p>
+          <p className="font-medium text-fg">
+            {new Date(payment.initiated_at).toLocaleString()}
+          </p>
         </div>
         <div>
           <p className="text-xs uppercase text-fg-muted">Completed</p>
           <p className="font-medium text-fg">
-            {payment.completed_at ? new Date(payment.completed_at).toLocaleString() : "—"}
+            {payment.completed_at
+              ? new Date(payment.completed_at).toLocaleString()
+              : "—"}
           </p>
         </div>
       </div>
@@ -110,7 +138,10 @@ export function AdminPaymentDetailPage() {
                       "this after you've actually refunded them separately (Chapa dashboard or support).",
                   )
                 ) {
-                  refund.mutate({ id: payment.id, reason: reason || undefined });
+                  refund.mutate({
+                    id: payment.id,
+                    reason: reason || undefined,
+                  });
                 }
               }}
             >
@@ -134,11 +165,15 @@ export function AdminPaymentDetailPage() {
             <tbody className="divide-y divide-card-border">
               {payment.events.map((e, i) => (
                 <tr key={i}>
-                  <td className="px-4 py-2 font-medium text-fg">{e.event_type}</td>
+                  <td className="px-4 py-2 font-medium text-fg">
+                    {e.event_type}
+                  </td>
                   <td className="px-4 py-2 text-xs text-fg-muted">
                     {JSON.stringify(e.raw_payload)}
                   </td>
-                  <td className="px-4 py-2 text-fg-muted">{new Date(e.created_at).toLocaleString()}</td>
+                  <td className="px-4 py-2 text-fg-muted">
+                    {new Date(e.created_at).toLocaleString()}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -163,11 +198,15 @@ export function AdminPaymentDetailPage() {
               <tbody className="divide-y divide-card-border">
                 {payment.ledger_entries.map((l, i) => (
                   <tr key={i}>
-                    <td className="px-4 py-2 font-medium text-fg">{l.entry_type}</td>
+                    <td className="px-4 py-2 font-medium text-fg">
+                      {l.entry_type}
+                    </td>
                     <td className="px-4 py-2 text-fg">
                       {formatAmount(l.amount)} {l.currency}
                     </td>
-                    <td className="px-4 py-2 text-fg-muted">{new Date(l.created_at).toLocaleString()}</td>
+                    <td className="px-4 py-2 text-fg-muted">
+                      {new Date(l.created_at).toLocaleString()}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -18,16 +18,25 @@ export async function login(data: {
   phone?: string;
   password: string;
 }): Promise<TokenResponse | MfaRequiredResponse> {
-  const res = await apiClient.post<TokenResponse | MfaRequiredResponse>("/auth/login", data);
+  const res = await apiClient.post<TokenResponse | MfaRequiredResponse>(
+    "/auth/login",
+    data,
+  );
   return res.data;
 }
 
-export async function verifyMfa(data: { mfa_token: string; code: string }): Promise<TokenResponse> {
+export async function verifyMfa(data: {
+  mfa_token: string;
+  code: string;
+}): Promise<TokenResponse> {
   const res = await apiClient.post<TokenResponse>("/auth/mfa/verify", data);
   return res.data;
 }
 
-export async function enrollMfa(): Promise<{ secret: string; provisioning_uri: string }> {
+export async function enrollMfa(): Promise<{
+  secret: string;
+  provisioning_uri: string;
+}> {
   const res = await apiClient.post("/auth/mfa/enroll");
   return res.data;
 }
@@ -55,10 +64,15 @@ export async function updateMe(data: {
   return res.data;
 }
 
-export async function telegramLogin(initData: string): Promise<TokenResponse | MfaRequiredResponse> {
-  const res = await apiClient.post<TokenResponse | MfaRequiredResponse>("/auth/telegram", {
-    init_data: initData,
-  });
+export async function telegramLogin(
+  initData: string,
+): Promise<TokenResponse | MfaRequiredResponse> {
+  const res = await apiClient.post<TokenResponse | MfaRequiredResponse>(
+    "/auth/telegram",
+    {
+      init_data: initData,
+    },
+  );
   return res.data;
 }
 

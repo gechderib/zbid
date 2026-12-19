@@ -1,20 +1,16 @@
 import { Clock } from "lucide-react";
-import { useEffect, useState } from "react";
 
 import { cn } from "@/lib/cn";
+import { type TimerStage, useCountdown } from "@/lib/useCountdown";
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const HOUR = 3_600_000;
 
-type TimerStage = "calm" | "warm" | "hot" | "final";
-
-/** Urgency builds in four steps as the end gets closer. The format never changes. */
-function timerStage(msLeft: number): TimerStage {
-  if (msLeft < 5 * 60_000) return "final";
-  if (msLeft < HOUR) return "hot";
-  if (msLeft < 24 * HOUR) return "warm";
-  return "calm";
-}
+const LABEL_CLASS: Record<TimerStage, string> = {
+  calm: "h-7 rounded-full bg-chip px-2.5 font-medium",
+  warm: "h-7 rounded-full bg-accent-warm/10 px-2.5 font-medium",
+  hot: "",
+  final: "",
+};
 
 const STAGE_CLASS: Record<TimerStage, string> = {
   calm: "text-fg",
@@ -38,40 +34,32 @@ export function CountdownTimer({
   target,
   urgent,
   showIcon = true,
+  label = false,
   className,
 }: {
   target: string;
   urgent?: boolean;
   /** Off where the caller already draws its own clock icon. */
   showIcon?: boolean;
+  /** Always draw the time as a label (pill): neutral when calm, warm as the end nears, louder
+   * in the last hour. Without it only the last hour gets a pill. */
+  label?: boolean;
   className?: string;
 }) {
-  const [now, setNow] = useState(() => Date.now());
+  const { ended, days, hours, minutes, seconds, stage: baseStage } = useCountdown(target);
 
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  const diffMs = new Date(target).getTime() - now;
-  if (diffMs <= 0) {
+  if (ended) {
     return <span className={cn("text-timer text-fg-muted", className)}>Closed</span>;
   }
 
-  const totalSeconds = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
-  const hours = Math.floor((totalSeconds % 86400) / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-
-  let stage = timerStage(diffMs);
-  if (urgent && stage === "calm") stage = "warm";
+  const stage: TimerStage = urgent && baseStage === "calm" ? "warm" : baseStage;
 
   return (
     <span
       className={cn(
         "tick inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-timer",
         STAGE_CLASS[stage],
+        label && LABEL_CLASS[stage],
         className,
       )}
     >

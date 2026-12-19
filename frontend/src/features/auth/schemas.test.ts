@@ -84,12 +84,18 @@ describe("loginSchema", () => {
 
 describe("setPasswordSchema", () => {
   it("rejects mismatched passwords", () => {
-    const result = setPasswordSchema.safeParse({ password: "pass12", confirmPassword: "pass13" });
+    const result = setPasswordSchema.safeParse({
+      password: "pass12",
+      confirmPassword: "pass13",
+    });
     expect(result.success).toBe(false);
   });
 
   it("accepts a matching 6-15 character password", () => {
-    const result = setPasswordSchema.safeParse({ password: "pass12", confirmPassword: "pass12" });
+    const result = setPasswordSchema.safeParse({
+      password: "pass12",
+      confirmPassword: "pass12",
+    });
     expect(result.success).toBe(true);
   });
 });

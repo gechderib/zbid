@@ -12,7 +12,7 @@ import { AdminSettingsPage } from "@/features/admin/pages/AdminSettingsPage";
 import { AdminUsersPage } from "@/features/admin/pages/AdminUsersPage";
 import { LoginPage } from "@/features/auth/pages/LoginPage";
 import { RegisterPage } from "@/features/auth/pages/RegisterPage";
-import { AuctionDetailPage } from "@/features/auctions/pages/AuctionDetailPage";
+import { DetailRoute } from "@/features/auctions/pages/DetailRoute";
 import { AuctionsPage } from "@/features/auctions/pages/AuctionsPage";
 import { HomePage } from "@/features/auctions/pages/HomePage";
 import { MyBidsPage } from "@/features/bidding/pages/MyBidsPage";
@@ -46,7 +46,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: "draws", element: <AuctionsPage /> },
-      { path: "draws/:auctionId", element: <AuctionDetailPage /> },
+      { path: "draws/:auctionId", element: <DetailRoute /> },
       { path: "login", element: <LoginPage /> },
       { path: "register", element: <RegisterPage /> },
       { path: "faq", element: <FAQPage /> },

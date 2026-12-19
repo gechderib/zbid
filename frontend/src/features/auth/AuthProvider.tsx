@@ -1,6 +1,10 @@
 import { useEffect, type ReactNode } from "react";
 
-import { refreshAccessToken, setAccessToken, setSessionExpiredHandler } from "@/lib/apiClient";
+import {
+  refreshAccessToken,
+  setAccessToken,
+  setSessionExpiredHandler,
+} from "@/lib/apiClient";
 import { useTelegram } from "@/features/telegram/TelegramProvider";
 import { useAuthStore } from "@/stores/authStore";
 

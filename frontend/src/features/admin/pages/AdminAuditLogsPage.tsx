@@ -35,10 +35,18 @@ export function AdminAuditLogsPage() {
       </div>
 
       {isLoading && <Spinner />}
-      {isError && <p className="text-sm text-red-700 dark:text-red-400">Couldn't load audit logs.</p>}
+      {isError && (
+        <p className="text-sm text-red-700 dark:text-red-400">
+          Couldn't load audit logs.
+        </p>
+      )}
 
       {data && data.items.length === 0 && (
-        <EmptyState icon={ScrollText} title="No audit log entries found" description="Try a different filter." />
+        <EmptyState
+          icon={ScrollText}
+          title="No audit log entries found"
+          description="Try a different filter."
+        />
       )}
 
       {data && data.items.length > 0 && (
@@ -62,9 +70,13 @@ export function AdminAuditLogsPage() {
                   <td className="px-4 py-2.5 text-xs text-fg">
                     {log.actor_user_id ?? "system"}
                   </td>
-                  <td className="px-4 py-2.5 font-medium text-fg">{log.action}</td>
+                  <td className="px-4 py-2.5 font-medium text-fg">
+                    {log.action}
+                  </td>
                   <td className="px-4 py-2.5 text-fg">
-                    {log.target_type ? `${log.target_type}:${log.target_id}` : "—"}
+                    {log.target_type
+                      ? `${log.target_type}:${log.target_id}`
+                      : "—"}
                   </td>
                   <td className="px-4 py-2.5 text-xs text-fg-muted">
                     {Object.keys(log.event_metadata).length > 0

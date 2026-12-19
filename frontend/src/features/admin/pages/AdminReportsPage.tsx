@@ -12,7 +12,13 @@ function StatCard({ label, value }: { label: string; value: string }) {
   );
 }
 
-function BreakdownCard({ title, data }: { title: string; data: Record<string, number> }) {
+function BreakdownCard({
+  title,
+  data,
+}: {
+  title: string;
+  data: Record<string, number>;
+}) {
   const entries = Object.entries(data).sort(([, a], [, b]) => b - a);
   return (
     <div className="rounded-xl border border-card-border bg-card p-4">
@@ -37,7 +43,12 @@ export function AdminReportsPage() {
   const { data, isLoading, isError } = useReportsSummary();
 
   if (isLoading) return <Spinner />;
-  if (isError || !data) return <p className="text-sm text-red-700 dark:text-red-400">Couldn't load reports.</p>;
+  if (isError || !data)
+    return (
+      <p className="text-sm text-red-700 dark:text-red-400">
+        Couldn't load reports.
+      </p>
+    );
 
   return (
     <section className="space-y-6">
@@ -46,14 +57,26 @@ export function AdminReportsPage() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Total auctions" value={String(data.total_auctions)} />
         <StatCard label="Total users" value={String(data.total_users)} />
-        <StatCard label="Revenue" value={`${formatAmount(data.total_revenue)} ETB`} />
-        <StatCard label="Refunded" value={`${formatAmount(data.total_refunded)} ETB`} />
+        <StatCard
+          label="Revenue"
+          value={`${formatAmount(data.total_revenue)} ETB`}
+        />
+        <StatCard
+          label="Refunded"
+          value={`${formatAmount(data.total_refunded)} ETB`}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <BreakdownCard title="Auctions by status" data={data.auctions_by_status} />
+        <BreakdownCard
+          title="Auctions by status"
+          data={data.auctions_by_status}
+        />
         <BreakdownCard title="Users by role" data={data.users_by_role} />
-        <BreakdownCard title="Payments by status" data={data.payments_by_status} />
+        <BreakdownCard
+          title="Payments by status"
+          data={data.payments_by_status}
+        />
       </div>
 
       <div>
@@ -74,11 +97,17 @@ export function AdminReportsPage() {
               <tbody className="divide-y divide-card-border">
                 {data.recent_completed_auctions.map((a) => (
                   <tr key={a.id}>
-                    <td className="px-4 py-2.5 font-medium text-fg">{a.title}</td>
-                    <td className="px-4 py-2.5 text-fg">
-                      {a.winning_amount ? `${formatAmount(a.winning_amount)} ETB` : "No winner"}
+                    <td className="px-4 py-2.5 font-medium text-fg">
+                      {a.title}
                     </td>
-                    <td className="px-4 py-2.5 text-fg">{a.participant_count}</td>
+                    <td className="px-4 py-2.5 text-fg">
+                      {a.winning_amount
+                        ? `${formatAmount(a.winning_amount)} ETB`
+                        : "No winner"}
+                    </td>
+                    <td className="px-4 py-2.5 text-fg">
+                      {a.participant_count}
+                    </td>
                     <td className="px-4 py-2.5 text-fg-muted">
                       {new Date(a.settled_at).toLocaleString()}
                     </td>

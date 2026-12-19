@@ -1,96 +1,102 @@
-import { ArrowRight, Gavel } from "lucide-react";
+import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 
-import { Button } from "@/components/ui/Button";
-import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AuctionGridSkeleton } from "@/components/ui/Skeleton";
+import { useWatchlist } from "@/features/watchlist/store";
+import { MS } from "@/lib/motion";
+import { useEntrance } from "@/lib/useEntrance";
+import { useSwap } from "@/lib/useSwap";
 
 import { AuctionCard } from "../components/AuctionCard";
+import { FeedHeader } from "../components/FeedHeader";
 import { useAuctions } from "../hooks";
 import type { AuctionListItem } from "../types";
 
-const SORTS = [
-  { key: "default", label: "Default" },
-  { key: "ends_soon", label: "Ends soon" },
-  { key: "new", label: "New" },
+const FILTERS = [
+  { key: "all", label: "All" },
+  { key: "ends_soon", label: "Ending soon" },
+  { key: "new", label: "Newest" },
   { key: "lowest_fee", label: "Lowest fee" },
-  { key: "highest_fee", label: "Highest fee" },
+  { key: "saved", label: "Saved" },
 ] as const;
 
-type SortKey = (typeof SORTS)[number]["key"];
+type FilterKey = (typeof FILTERS)[number]["key"];
 
-function sortAuctions(list: AuctionListItem[], sort: SortKey): AuctionListItem[] {
+function applyFilter(
+  list: AuctionListItem[],
+  key: FilterKey,
+  saved: string[],
+): AuctionListItem[] {
   const sorted = [...list];
-  switch (sort) {
+  const t = (iso: string) => new Date(iso).getTime();
+  switch (key) {
     case "ends_soon":
-      return sorted.sort((a, b) => new Date(a.closes_at).getTime() - new Date(b.closes_at).getTime());
+      return sorted.sort((a, b) => t(a.closes_at) - t(b.closes_at));
     case "new":
-      return sorted.sort((a, b) => new Date(b.opens_at).getTime() - new Date(a.opens_at).getTime());
+      return sorted.sort((a, b) => t(b.opens_at) - t(a.opens_at));
     case "lowest_fee":
-      return sorted.sort((a, b) => Number(a.participation_fee) - Number(b.participation_fee));
-    case "highest_fee":
-      return sorted.sort((a, b) => Number(b.participation_fee) - Number(a.participation_fee));
+      return sorted.sort(
+        (a, b) => Number(a.participation_fee) - Number(b.participation_fee),
+      );
+    case "saved":
+      return sorted.filter((a) => saved.includes(a.id));
     default:
       return sorted;
   }
 }
 
 export function HomePage() {
-  const { data: liveAuctions, isLoading } = useAuctions({ status: "OPEN" });
-  const [sort, setSort] = useState<SortKey>("default");
-  const hasLive = (liveAuctions?.length ?? 0) > 0;
+  const { data: live, isLoading } = useAuctions({ status: "OPEN" });
+  const saved = useWatchlist((s) => s.ids);
+  const [filter, setFilter] = useState<FilterKey>("all");
 
-  const sorted = useMemo(
-    () => sortAuctions(liveAuctions ?? [], sort),
-    [liveAuctions, sort],
-  );
+  // The old cards leave, then the new set fades up (see lib/motion.ts).
+  const { shown, leaving } = useSwap(filter);
+  const entrance = useEntrance("home", shown);
+  const items = useMemo(() => {
+    return applyFilter(live ?? [], shown, saved);
+  }, [live, shown, saved]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-title font-semibold text-fg">
-            Live draws
-          </h1>
-          <p className="mt-1 text-body text-fg-muted">
-            Join, place the lowest unique bid, and win.
-          </p>
-        </div>
-        <Button asChild variant="outline" size="sm" className="shrink-0 sm:w-auto">
-          <Link to="/draws">
-            All draws
-            <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
-        </Button>
-      </div>
-
-      {hasLive && (
-        <div className="flex flex-wrap gap-2">
-          {SORTS.map((s) => (
-            <Chip key={s.key} selected={sort === s.key} onClick={() => setSort(s.key)}>
-              {s.label}
-            </Chip>
-          ))}
-        </div>
-      )}
+    <div>
+      <FeedHeader
+        filters={FILTERS}
+        filter={filter}
+        onFilter={(k) => setFilter(k as FilterKey)}
+        filterLabel="Filter auctions"
+      />
 
       {isLoading ? (
-        <AuctionGridSkeleton />
-      ) : !hasLive ? (
+        <AuctionGridSkeleton count={2} />
+      ) : items.length === 0 ? (
         <EmptyState
-          icon={Gavel}
-          title="No live draws right now"
-          description="Check back soon, or browse upcoming and completed draws."
+          icon={Search}
+          title={
+            shown === "saved"
+              ? "Nothing saved yet"
+              : "No live auctions right now"
+          }
+          description={
+            shown === "saved"
+              ? "Tap the heart on an auction to keep it here."
+              : "Check back soon, or look under Draws for what's next."
+          }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sorted.map((auction, i) => (
+        <div
+          key={shown}
+          className={`grid grid-cols-1 gap-5 ${leaving ? "animate-list-out" : ""}`}
+        >
+          {items.map((auction, i) => (
             <div
               key={auction.id}
-              className="animate-fade-in-up"
-              style={{ animationDelay: `${Math.min(i, 6) * 60}ms` }}
+              className={entrance ? "animate-item-in" : undefined}
+              style={
+                entrance
+                  ? { animationDelay: `${Math.min(i, 6) * MS.stagger}ms` }
+                  : undefined
+              }
             >
               <AuctionCard auction={auction} />
             </div>

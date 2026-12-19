@@ -1,6 +1,6 @@
 import type { UseFormRegisterReturn } from "react-hook-form";
 
-import { FieldError, Input, Label } from "@/components/ui/Input";
+import { FieldError, Label, TabInput } from "@/components/ui/Input";
 
 import { filterPhoneInput } from "../phone";
 
@@ -9,31 +9,30 @@ import { filterPhoneInput } from "../phone";
 export function PhoneField({
   register,
   error,
+  invalid = false,
 }: {
   register: UseFormRegisterReturn;
   error?: string;
+  /** Red outline without a message, for a server error that belongs to the whole form. */
+  invalid?: boolean;
 }) {
   return (
     <div>
       <Label htmlFor="phone">Phone number</Label>
-      <div className="flex items-stretch gap-2">
-        <span className="flex shrink-0 items-center rounded-xl border border-card-border bg-chip px-3 text-sm font-semibold text-fg">
-          +251
-        </span>
-        <Input
-          id="phone"
-          type="tel"
-          inputMode="numeric"
-          autoComplete="tel-national"
-          placeholder="911234567"
-          className="flex-1"
-          {...register}
-          onChange={(e) => {
-            e.target.value = filterPhoneInput(e.target.value);
-            register.onChange(e);
-          }}
-        />
-      </div>
+      <TabInput
+        tab="+251"
+        id="phone"
+        type="tel"
+        inputMode="numeric"
+        autoComplete="tel-national"
+        placeholder="911234567"
+        invalid={Boolean(error) || invalid}
+        {...register}
+        onChange={(e) => {
+          e.target.value = filterPhoneInput(e.target.value);
+          register.onChange(e);
+        }}
+      />
       <FieldError>{error}</FieldError>
     </div>
   );

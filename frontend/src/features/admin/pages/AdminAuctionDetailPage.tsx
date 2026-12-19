@@ -42,7 +42,10 @@ function RescheduleForm({
       onSubmit={(e) => {
         e.preventDefault();
         mutation.mutate(
-          { opens_at: new Date(opensAt).toISOString(), closes_at: new Date(closesAt).toISOString() },
+          {
+            opens_at: new Date(opensAt).toISOString(),
+            closes_at: new Date(closesAt).toISOString(),
+          },
           { onSuccess: onDone },
         );
       }}
@@ -79,14 +82,23 @@ function RescheduleForm({
 
 export function AdminAuctionDetailPage() {
   const { auctionId } = useParams<{ auctionId: string }>();
-  const { data: auction, isLoading, isError } = useAdminAuctionDetail(auctionId);
+  const {
+    data: auction,
+    isLoading,
+    isError,
+  } = useAdminAuctionDetail(auctionId);
   const publish = usePublishAuction();
   const cancel = useCancelAuction();
   const postpone = usePostponeAuction();
   const [showReschedule, setShowReschedule] = useState(false);
 
   if (isLoading) return <Spinner />;
-  if (isError || !auction) return <p className="text-sm text-red-700 dark:text-red-400">Couldn't load this draw.</p>;
+  if (isError || !auction)
+    return (
+      <p className="text-sm text-red-700 dark:text-red-400">
+        Couldn't load this draw.
+      </p>
+    );
 
   return (
     <section className="space-y-6">
@@ -100,7 +112,11 @@ export function AdminAuctionDetailPage() {
 
       <div className="flex flex-wrap gap-2">
         {auction.status === "DRAFT" && (
-          <Button size="sm" isLoading={publish.isPending} onClick={() => publish.mutate(auction.id)}>
+          <Button
+            size="sm"
+            isLoading={publish.isPending}
+            onClick={() => publish.mutate(auction.id)}
+          >
             Publish
           </Button>
         )}
@@ -129,7 +145,11 @@ export function AdminAuctionDetailPage() {
           </Button>
         )}
         {auction.status === "POSTPONED" && !showReschedule && (
-          <Button size="sm" variant="outline" onClick={() => setShowReschedule(true)}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setShowReschedule(true)}
+          >
             Reschedule
           </Button>
         )}
@@ -155,11 +175,15 @@ export function AdminAuctionDetailPage() {
         </div>
         <div>
           <p className="text-xs uppercase text-fg-muted">Opens</p>
-          <p className="font-medium text-fg">{new Date(auction.opens_at).toLocaleString()}</p>
+          <p className="font-medium text-fg">
+            {new Date(auction.opens_at).toLocaleString()}
+          </p>
         </div>
         <div>
           <p className="text-xs uppercase text-fg-muted">Closes</p>
-          <p className="font-medium text-fg">{new Date(auction.closes_at).toLocaleString()}</p>
+          <p className="font-medium text-fg">
+            {new Date(auction.closes_at).toLocaleString()}
+          </p>
         </div>
         <div>
           <p className="text-xs uppercase text-fg-muted">Participants</p>
@@ -176,16 +200,24 @@ export function AdminAuctionDetailPage() {
             <div>
               <p className="text-xs uppercase text-fg-muted">Max bids/person</p>
               <p className="font-medium text-fg">
-                {auction.rules.allow_multiple_bids ? auction.rules.max_bids_per_user : 1}
+                {auction.rules.allow_multiple_bids
+                  ? auction.rules.max_bids_per_user
+                  : 1}
               </p>
             </div>
             <div>
-              <p className="text-xs uppercase text-fg-muted">No-winner policy</p>
-              <p className="font-medium text-fg">{auction.rules.no_winner_policy}</p>
+              <p className="text-xs uppercase text-fg-muted">
+                No-winner policy
+              </p>
+              <p className="font-medium text-fg">
+                {auction.rules.no_winner_policy}
+              </p>
             </div>
             <div>
               <p className="text-xs uppercase text-fg-muted">Tie-break</p>
-              <p className="font-medium text-fg">{auction.rules.tie_breaking_policy}</p>
+              <p className="font-medium text-fg">
+                {auction.rules.tie_breaking_policy}
+              </p>
             </div>
           </>
         )}
@@ -195,8 +227,9 @@ export function AdminAuctionDetailPage() {
         <div className="rounded-xl border border-card-border bg-card p-4">
           <h2 className="mb-2 font-semibold text-fg">Result</h2>
           <p className="text-sm text-fg">
-            Policy applied: {auction.result.policy_applied} · {auction.result.qualifying_bid_count}{" "}
-            qualifying of {auction.result.total_bid_count} total bids
+            Policy applied: {auction.result.policy_applied} ·{" "}
+            {auction.result.qualifying_bid_count} qualifying of{" "}
+            {auction.result.total_bid_count} total bids
           </p>
           <p className="mt-1 text-sm text-fg">
             Winning amount:{" "}
@@ -210,7 +243,9 @@ export function AdminAuctionDetailPage() {
       <div>
         <h2 className="mb-2 font-semibold text-fg">Participants</h2>
         {auction.participants.length === 0 ? (
-          <p className="text-sm text-fg-muted">No one has joined this draw yet.</p>
+          <p className="text-sm text-fg-muted">
+            No one has joined this draw yet.
+          </p>
         ) : (
           <div className="overflow-hidden rounded-xl border border-card-border bg-card">
             <table className="w-full text-left text-sm">
@@ -224,7 +259,9 @@ export function AdminAuctionDetailPage() {
               <tbody className="divide-y divide-card-border">
                 {auction.participants.map((p) => (
                   <tr key={p.user_id}>
-                    <td className="px-4 py-2.5 text-fg">{p.phone ?? p.email ?? p.user_id}</td>
+                    <td className="px-4 py-2.5 text-fg">
+                      {p.phone ?? p.email ?? p.user_id}
+                    </td>
                     <td className="px-4 py-2.5 text-fg">
                       {new Date(p.joined_at).toLocaleString()}
                     </td>

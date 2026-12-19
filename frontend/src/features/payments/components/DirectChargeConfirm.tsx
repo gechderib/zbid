@@ -27,7 +27,9 @@ export function DirectChargeConfirm({
 }) {
   const isOtp = authType === "OTP";
   const [otpInput, setOtpInput] = useState("");
-  const [submittedOtp, setSubmittedOtp] = useState<string | undefined>(undefined);
+  const [submittedOtp, setSubmittedOtp] = useState<string | undefined>(
+    undefined,
+  );
 
   const { data: payment, isFetching } = useValidateDirectCharge(
     internalReference,
@@ -38,7 +40,12 @@ export function DirectChargeConfirm({
   const status = payment?.status;
   const isSuccess = status === "SUCCESS";
   const isFailed = status ? FAILED_STATUSES.has(status) : false;
-  const otpDidNotWork = isOtp && submittedOtp !== undefined && !isFetching && !isSuccess && !isFailed;
+  const otpDidNotWork =
+    isOtp &&
+    submittedOtp !== undefined &&
+    !isFetching &&
+    !isSuccess &&
+    !isFailed;
 
   if (isSuccess) {
     return (
@@ -61,8 +68,12 @@ export function DirectChargeConfirm({
         <div className="flex size-14 items-center justify-center rounded-card-image bg-red-600/10 text-red-700 dark:text-red-400">
           <XCircle className="size-7" />
         </div>
-        <p className="text-label font-semibold text-fg">Payment not completed</p>
-        <p className="text-body text-fg-muted">Status: {status?.toLowerCase()}.</p>
+        <p className="text-label font-semibold text-fg">
+          Payment not completed
+        </p>
+        <p className="text-body text-fg-muted">
+          Status: {status?.toLowerCase()}.
+        </p>
         <Button variant="outline" className="mt-2" onClick={onCancel}>
           Try again
         </Button>
@@ -76,10 +87,12 @@ export function DirectChargeConfirm({
         <div className="flex size-14 items-center justify-center rounded-card-image bg-primary/10 text-primary">
           <Loader2 className="size-7 animate-spin" />
         </div>
-        <p className="text-label font-semibold text-fg">Approve the payment prompt</p>
+        <p className="text-label font-semibold text-fg">
+          Approve the payment prompt
+        </p>
         <p className="text-body text-fg-muted">
-          Check your phone for a USSD prompt from your provider and confirm it. This page updates
-          automatically.
+          Check your phone for a USSD prompt from your provider and confirm it.
+          This page updates automatically.
         </p>
         <Button variant="ghost" className="mt-2" onClick={onCancel}>
           Cancel
@@ -93,7 +106,9 @@ export function DirectChargeConfirm({
       <p className="text-body text-fg">
         Enter the one-time code your provider sent you to confirm the payment.
       </p>
-      {otpDidNotWork && <Alert variant="error">That code didn't work. Try again.</Alert>}
+      {otpDidNotWork && (
+        <Alert variant="error">That code didn't work. Try again.</Alert>
+      )}
       <div>
         <Label htmlFor="direct-charge-otp">One-time code</Label>
         <Input

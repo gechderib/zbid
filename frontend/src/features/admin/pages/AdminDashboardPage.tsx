@@ -16,7 +16,15 @@ function StatCard({ label, value }: { label: string; value: string }) {
   );
 }
 
-function QuickLink({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
+function QuickLink({
+  to,
+  label,
+  icon: Icon,
+}: {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+}) {
   return (
     <Link
       to={to}
@@ -38,15 +46,21 @@ export function AdminDashboardPage() {
       {isLoading && <Spinner />}
       {isError && (
         <p className="text-sm text-fg-muted">
-          Your account doesn't have permission to view summary stats — the quick links below
-          still work.
+          Your account doesn't have permission to view summary stats — the quick
+          links below still work.
         </p>
       )}
       {data && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <StatCard label="Total auctions" value={String(data.total_auctions)} />
+          <StatCard
+            label="Total auctions"
+            value={String(data.total_auctions)}
+          />
           <StatCard label="Total users" value={String(data.total_users)} />
-          <StatCard label="Revenue" value={`${formatAmount(data.total_revenue)} ETB`} />
+          <StatCard
+            label="Revenue"
+            value={`${formatAmount(data.total_revenue)} ETB`}
+          />
           <StatCard
             label="Open draws"
             value={String(data.auctions_by_status.OPEN ?? 0)}

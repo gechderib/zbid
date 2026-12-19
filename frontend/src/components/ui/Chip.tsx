@@ -17,10 +17,12 @@ export const Chip = forwardRef<HTMLButtonElement, ChipProps>(
       type={type}
       aria-pressed={selected}
       className={cn(
-        "relative inline-flex h-chip shrink-0 items-center whitespace-nowrap rounded-chip px-4.5 text-chip-label transition-colors duration-150",
+        "relative inline-flex h-chip shrink-0 items-center whitespace-nowrap rounded-chip px-4.5 text-chip-label transition-[background-color,color,box-shadow,transform] duration-200 ease-out active:scale-95",
         "before:absolute before:inset-x-0 before:-inset-y-1 before:content-['']",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-        selected ? "bg-primary text-primary-on" : "bg-chip text-fg hover:brightness-95",
+        selected
+          ? "bg-primary text-primary-on shadow-card"
+          : "border border-card-border bg-card text-fg shadow-[0_1px_2px_rgba(20,40,30,0.04)] hover:bg-white",
         className,
       )}
       {...props}

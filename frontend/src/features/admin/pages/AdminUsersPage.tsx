@@ -16,7 +16,13 @@ import {
 } from "../hooks";
 import { ALL_ROLES, type AdminUser } from "../types";
 
-const STATUS_OPTIONS = ["", "PENDING_VERIFICATION", "ACTIVE", "SUSPENDED", "DELETED"];
+const STATUS_OPTIONS = [
+  "",
+  "PENDING_VERIFICATION",
+  "ACTIVE",
+  "SUSPENDED",
+  "DELETED",
+];
 
 function RoleEditor({ user }: { user: AdminUser }) {
   const assignRole = useAssignRole();
@@ -115,10 +121,18 @@ export function AdminUsersPage() {
       </div>
 
       {isLoading && <Spinner />}
-      {isError && <p className="text-sm text-red-700 dark:text-red-400">Couldn't load users.</p>}
+      {isError && (
+        <p className="text-sm text-red-700 dark:text-red-400">
+          Couldn't load users.
+        </p>
+      )}
 
       {data && data.items.length === 0 && (
-        <EmptyState icon={Users} title="No users found" description="Try a different filter." />
+        <EmptyState
+          icon={Users}
+          title="No users found"
+          description="Try a different filter."
+        />
       )}
 
       {data && data.items.length > 0 && (
@@ -174,7 +188,11 @@ export function AdminUsersPage() {
                         variant="destructive"
                         isLoading={suspend.isPending}
                         onClick={() => {
-                          if (confirm(`Suspend ${u.email ?? u.phone}? They won't be able to log in.`)) {
+                          if (
+                            confirm(
+                              `Suspend ${u.email ?? u.phone}? They won't be able to log in.`,
+                            )
+                          ) {
                             suspend.mutate(u.id);
                           }
                         }}

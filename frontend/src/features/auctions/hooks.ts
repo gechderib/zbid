@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { claimPrize, getAuction, getAuctionResult, listAuctions, submitBidBatch } from "./api";
+import {
+  claimPrize,
+  getAuction,
+  getAuctionResult,
+  listAuctions,
+  submitBidBatch,
+} from "./api";
 
 export function useAuctions(params: { status?: string; search?: string }) {
   return useQuery({
@@ -9,14 +15,17 @@ export function useAuctions(params: { status?: string; search?: string }) {
   });
 }
 
-export function useAuction(id: string | undefined) {
+export function useAuction(
+  id: string | undefined,
+  options: { poll?: boolean } = {},
+) {
   return useQuery({
     queryKey: ["auction", id],
     queryFn: () => getAuction(id as string),
     enabled: Boolean(id),
     // Auction state can change server-side (open/close/extend) — keep it reasonably fresh
     // rather than relying only on manual invalidation.
-    refetchInterval: 15_000,
+    refetchInterval: options.poll === false ? false : 15_000,
   });
 }
 

@@ -48,7 +48,9 @@ export function AdminAuctionCreatePage() {
   const [allowBidCancel, setAllowBidCancel] = useState(false);
   const [autoExtendSeconds, setAutoExtendSeconds] = useState("0");
   const [noWinnerPolicy, setNoWinnerPolicy] = useState("LOWEST_OVERALL_BID");
-  const [tieBreakingPolicy, setTieBreakingPolicy] = useState("EARLIEST_SUBMISSION");
+  const [tieBreakingPolicy, setTieBreakingPolicy] = useState(
+    "EARLIEST_SUBMISSION",
+  );
   const [feeRefundable, setFeeRefundable] = useState(false);
   const [claimDeadlineHours, setClaimDeadlineHours] = useState("72");
 
@@ -86,12 +88,20 @@ export function AdminAuctionCreatePage() {
       <form onSubmit={handleSubmit} className="space-y-4">
         {mutation.isError && (
           <Alert variant="error">
-            {getApiErrorMessage(mutation.error, "Couldn't create this draw. Please try again.")}
+            {getApiErrorMessage(
+              mutation.error,
+              "Couldn't create this draw. Please try again.",
+            )}
           </Alert>
         )}
 
         <Field label="Title" htmlFor="title">
-          <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+          <Input
+            id="title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
         </Field>
 
         <Field label="Description" htmlFor="description">
@@ -157,10 +167,22 @@ export function AdminAuctionCreatePage() {
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="Min bid" htmlFor="min-bid">
-            <Input id="min-bid" inputMode="decimal" value={minBid} onChange={(e) => setMinBid(e.target.value)} required />
+            <Input
+              id="min-bid"
+              inputMode="decimal"
+              value={minBid}
+              onChange={(e) => setMinBid(e.target.value)}
+              required
+            />
           </Field>
           <Field label="Max bid" htmlFor="max-bid">
-            <Input id="max-bid" inputMode="decimal" value={maxBid} onChange={(e) => setMaxBid(e.target.value)} required />
+            <Input
+              id="max-bid"
+              inputMode="decimal"
+              value={maxBid}
+              onChange={(e) => setMaxBid(e.target.value)}
+              required
+            />
           </Field>
           <Field label="Bid increment" htmlFor="bid-increment">
             <Input
@@ -223,8 +245,12 @@ export function AdminAuctionCreatePage() {
                   onChange={(e) => setNoWinnerPolicy(e.target.value)}
                   className="h-11 w-full rounded-xl border border-card-border bg-field px-3 text-sm text-fg"
                 >
-                  <option value="LOWEST_OVERALL_BID">Lowest overall bid wins</option>
-                  <option value="HOUSE_KEEPS_PRIZE">House keeps the prize</option>
+                  <option value="LOWEST_OVERALL_BID">
+                    Lowest overall bid wins
+                  </option>
+                  <option value="HOUSE_KEEPS_PRIZE">
+                    House keeps the prize
+                  </option>
                 </select>
               </Field>
               <Field label="Tie-breaking policy" htmlFor="tie-breaking-policy">
@@ -234,13 +260,20 @@ export function AdminAuctionCreatePage() {
                   onChange={(e) => setTieBreakingPolicy(e.target.value)}
                   className="h-11 w-full rounded-xl border border-card-border bg-field px-3 text-sm text-fg"
                 >
-                  <option value="EARLIEST_SUBMISSION">Earliest submission</option>
-                  <option value="RANDOM_DETERMINISTIC">Random (deterministic)</option>
+                  <option value="EARLIEST_SUBMISSION">
+                    Earliest submission
+                  </option>
+                  <option value="RANDOM_DETERMINISTIC">
+                    Random (deterministic)
+                  </option>
                 </select>
               </Field>
             </div>
 
-            <Field label="Winner claim deadline (hours)" htmlFor="claim-deadline">
+            <Field
+              label="Winner claim deadline (hours)"
+              htmlFor="claim-deadline"
+            >
               <Input
                 id="claim-deadline"
                 type="number"

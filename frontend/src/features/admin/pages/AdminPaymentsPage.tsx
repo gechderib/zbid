@@ -68,10 +68,18 @@ export function AdminPaymentsPage() {
       </div>
 
       {isLoading && <Spinner />}
-      {isError && <p className="text-sm text-red-700 dark:text-red-400">Couldn't load payments.</p>}
+      {isError && (
+        <p className="text-sm text-red-700 dark:text-red-400">
+          Couldn't load payments.
+        </p>
+      )}
 
       {data && data.items.length === 0 && (
-        <EmptyState icon={CreditCard} title="No payments found" description="Try a different filter." />
+        <EmptyState
+          icon={CreditCard}
+          title="No payments found"
+          description="Try a different filter."
+        />
       )}
 
       {data && data.items.length > 0 && (
@@ -111,7 +119,9 @@ export function AdminPaymentsPage() {
                       {p.status}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-fg-muted">{p.payment_method ?? "redirect"}</td>
+                  <td className="px-4 py-2.5 text-fg-muted">
+                    {p.payment_method ?? "redirect"}
+                  </td>
                   <td className="px-4 py-2.5 text-fg-muted">
                     {new Date(p.initiated_at).toLocaleString()}
                   </td>

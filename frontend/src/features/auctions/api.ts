@@ -31,14 +31,19 @@ export async function submitBidBatch(
   amounts: string[],
   directCharge?: { payment_method: string; phone: string },
 ): Promise<BidBatchResponse> {
-  const res = await apiClient.post<BidBatchResponse>(`/auctions/${id}/bids/batch`, {
-    amounts,
-    ...directCharge,
-  });
+  const res = await apiClient.post<BidBatchResponse>(
+    `/auctions/${id}/bids/batch`,
+    {
+      amounts,
+      ...directCharge,
+    },
+  );
   return res.data;
 }
 
 export async function claimPrize(id: string): Promise<ClaimPaymentResponse> {
-  const res = await apiClient.post<ClaimPaymentResponse>(`/auctions/${id}/claim`);
+  const res = await apiClient.post<ClaimPaymentResponse>(
+    `/auctions/${id}/claim`,
+  );
   return res.data;
 }

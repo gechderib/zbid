@@ -1,107 +1,95 @@
-import { Search as SearchIcon } from "lucide-react";
+import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/ui/EmptyState";
-import { Input } from "@/components/ui/Input";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { cn } from "@/lib/cn";
+import { AuctionGridSkeleton } from "@/components/ui/Skeleton";
+import { MS } from "@/lib/motion";
+import { useEntrance } from "@/lib/useEntrance";
+import { useSwap } from "@/lib/useSwap";
 
-import { AuctionListRow } from "../components/AuctionListRow";
+import { AuctionCard } from "../components/AuctionCard";
+import { FeedHeader } from "../components/FeedHeader";
 import { useAuctions } from "../hooks";
-import type { AuctionListItem } from "../types";
 
-type Tab = "upcoming" | "past";
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: "past", label: "Past Draws" },
+const FILTERS = [
   { key: "upcoming", label: "Upcoming" },
-];
+  { key: "past", label: "Past draws" },
+] as const;
 
+type Tab = (typeof FILTERS)[number]["key"];
+
+const byTime = (a: string, b: string) =>
+  new Date(a).getTime() - new Date(b).getTime();
+
+/** Draws: the same feed as Home, but for what's next (live first, then opening soon) and for
+ * results (newest first). */
 export function AuctionsPage() {
   const [tab, setTab] = useState<Tab>("upcoming");
-  const [search, setSearch] = useState("");
-  const trimmedSearch = search || undefined;
+  const { shown: shownTab, leaving } = useSwap(tab);
+  const entrance = useEntrance("draws", shownTab);
 
-  const { data: live, isLoading: liveLoading } = useAuctions({ status: "OPEN", search: trimmedSearch });
+  const { data: live, isLoading: liveLoading } = useAuctions({
+    status: "OPEN",
+  });
   const { data: scheduled, isLoading: scheduledLoading } = useAuctions({
     status: "SCHEDULED",
-    search: trimmedSearch,
   });
   const { data: completed, isLoading: completedLoading } = useAuctions({
     status: "COMPLETED",
-    search: trimmedSearch,
   });
 
-  const isLoading = tab === "upcoming" ? liveLoading || scheduledLoading : completedLoading;
+  const isLoading =
+    shownTab === "upcoming"
+      ? liveLoading || scheduledLoading
+      : completedLoading;
 
-  const items = useMemo<AuctionListItem[]>(() => {
-    if (tab === "past") {
-      return [...(completed ?? [])].sort(
-        (a, b) => new Date(b.closes_at).getTime() - new Date(a.closes_at).getTime(),
+  const items = useMemo(() => {
+    if (shownTab === "past") {
+      return [...(completed ?? [])].sort((a, b) =>
+        byTime(b.closes_at, a.closes_at),
       );
     }
-    return [...(live ?? []), ...(scheduled ?? [])].sort((a, b) => {
-      const aTime = a.status === "OPEN" ? a.closes_at : a.opens_at;
-      const bTime = b.status === "OPEN" ? b.closes_at : b.opens_at;
-      return new Date(aTime).getTime() - new Date(bTime).getTime();
-    });
-  }, [tab, live, scheduled, completed]);
+    return [
+      ...[...(live ?? [])].sort((a, b) => byTime(a.closes_at, b.closes_at)),
+      ...[...(scheduled ?? [])].sort((a, b) => byTime(a.opens_at, b.opens_at)),
+    ];
+  }, [shownTab, live, scheduled, completed]);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-title font-semibold text-fg">Draws</h1>
-        <p className="mt-1 text-body text-fg-muted">Winners & next draws.</p>
-      </div>
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex w-fit rounded-full bg-chip p-1">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={cn(
-                "rounded-full px-4 py-1.5 text-body font-semibold transition-colors",
-                tab === t.key ? "bg-primary text-primary-on" : "text-fg-muted hover:text-fg",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="relative sm:w-64">
-          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
-          <Input
-            placeholder="Search draws"
-            className="pl-10"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
-      </div>
+    <div>
+      <FeedHeader
+        filters={FILTERS}
+        filter={tab}
+        onFilter={(k) => setTab(k as Tab)}
+        filterLabel="Draw list"
+      />
 
       {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-card" />
-          ))}
-        </div>
+        <AuctionGridSkeleton count={2} />
       ) : items.length === 0 ? (
         <EmptyState
-          icon={SearchIcon}
-          title={tab === "past" ? "No past draws yet" : "No upcoming draws"}
-          description="Try a different search term, or check back soon."
+          icon={Search}
+          title={
+            shownTab === "past" ? "No past draws yet" : "No upcoming draws"
+          }
+          description="Check back soon."
         />
       ) : (
-        <div className="space-y-3">
+        <div
+          key={shownTab}
+          className={`grid grid-cols-1 gap-5 ${leaving ? "animate-list-out" : ""}`}
+        >
           {items.map((auction, i) => (
             <div
               key={auction.id}
-              className="animate-fade-in-up"
-              style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
+              className={entrance ? "animate-item-in" : undefined}
+              style={
+                entrance
+                  ? { animationDelay: `${Math.min(i, 6) * MS.stagger}ms` }
+                  : undefined
+              }
             >
-              <AuctionListRow auction={auction} />
+              <AuctionCard auction={auction} />
             </div>
           ))}
         </div>

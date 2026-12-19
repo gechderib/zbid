@@ -45,14 +45,14 @@ export function TabBar({
             aria-current={active ? "page" : undefined}
             onClick={() => onChange(id)}
             className={cn(
-              "flex min-h-11 flex-1 flex-col items-center justify-center gap-[3px] rounded-tab-bar text-tab-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              "flex min-h-11 flex-1 flex-col items-center justify-center gap-[3px] rounded-tab-bar text-tab-label transition-[color,transform] duration-200 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               active ? "font-semibold text-fg" : "text-fg-muted hover:text-fg",
             )}
           >
             <span
               className={cn(
-                "flex h-7 w-[52px] items-center justify-center rounded-full transition-colors duration-200",
-                active && "bg-selected",
+                "flex h-7 w-[52px] items-center justify-center rounded-full transition-[background-color,transform] duration-300 ease-out",
+                active ? "scale-100 bg-selected" : "scale-90",
               )}
             >
               <Icon

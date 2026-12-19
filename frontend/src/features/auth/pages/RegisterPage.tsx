@@ -1,18 +1,13 @@
-import { Link } from "react-router-dom";
+import { useEffect } from "react";
 
-import { AuthShell } from "../components/AuthShell";
-import { RegisterForm } from "../components/RegisterForm";
+import { HomePage } from "@/features/auctions/pages/HomePage";
+import { useAuthSheet } from "@/stores/authSheetStore";
 
+/** /register: the feed with the sign-up sheet open. */
 export function RegisterPage() {
-  return (
-    <AuthShell title="Create your account" subtitle="Join in seconds — no payment required to sign up.">
-      <RegisterForm />
-      <p className="mt-5 text-center text-sm text-fg-muted">
-        Already have an account?{" "}
-        <Link to="/login" className="font-semibold text-primary hover:underline">
-          Log in
-        </Link>
-      </p>
-    </AuthShell>
-  );
+  const open = useAuthSheet((s) => s.open);
+  useEffect(() => {
+    open("register");
+  }, [open]);
+  return <HomePage />;
 }

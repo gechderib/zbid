@@ -11,6 +11,8 @@ const iconButtonVariants = cva(
       variant: {
         // Round search button etc.: 44, field fill.
         field: "size-11 rounded-icon-button bg-field hover:brightness-95",
+        // Bare icon in a header: no fill, a 40 px hit area.
+        plain: "size-10 rounded-full hover:bg-selected",
         // Heart on a photo: 36, glass. The pseudo-element pads the hit area out to 44.
         glass:
           "size-9 rounded-heart bg-glass backdrop-blur-glass before:absolute before:-inset-1 before:content-['']",

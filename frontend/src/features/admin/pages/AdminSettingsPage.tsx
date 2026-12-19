@@ -24,7 +24,12 @@ export function AdminSettingsPage() {
   }, [data]);
 
   if (isLoading) return <Spinner />;
-  if (isError || !data) return <p className="text-sm text-red-700 dark:text-red-400">Couldn't load settings.</p>;
+  if (isError || !data)
+    return (
+      <p className="text-sm text-red-700 dark:text-red-400">
+        Couldn't load settings.
+      </p>
+    );
 
   return (
     <section className="max-w-xl space-y-6">
@@ -59,7 +64,8 @@ export function AdminSettingsPage() {
             onChange={(e) => setMaxBidsPerBatch(e.target.value)}
           />
           <p className="mt-1 text-xs text-fg-muted">
-            How many different bid amounts a customer can submit in one checkout (hard ceiling: 200).
+            How many different bid amounts a customer can submit in one checkout
+            (hard ceiling: 200).
           </p>
         </div>
 
@@ -92,14 +98,17 @@ export function AdminSettingsPage() {
       <div className="rounded-xl border border-card-border bg-card p-4">
         <h2 className="mb-2 font-semibold text-fg">Security (read-only)</h2>
         <p className="mb-2 text-xs text-fg-muted">
-          These come from the server's environment configuration — changing them means editing
-          the deployment's environment and restarting, not a form here.
+          These come from the server's environment configuration — changing them
+          means editing the deployment's environment and restarting, not a form
+          here.
         </p>
         <div className="space-y-1 text-sm">
           <div className="flex justify-between">
             <span className="text-fg-muted">Admin network restriction</span>
             <span className="font-medium text-fg">
-              {data.security_config.admin_access_restriction_enabled ? "Enabled" : "Disabled"}
+              {data.security_config.admin_access_restriction_enabled
+                ? "Enabled"
+                : "Disabled"}
             </span>
           </div>
           <div>

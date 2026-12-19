@@ -1,33 +1,13 @@
-import { Gavel, Home, ListOrdered, LogOut, User as UserIcon, X } from "lucide-react";
-import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { Clock, Gavel, Home, X, User as UserIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { Footer } from "@/components/Footer";
-import { Logo } from "@/components/Logo";
-import { Button } from "@/components/ui/Button";
-import { logout as logoutRequest } from "@/features/auth/api";
-import { NotificationBell } from "@/features/notifications/components/NotificationBell";
+import { AuthSheet } from "@/features/auth/components/AuthSheet";
+import { TabBar } from "@/components/ui/TabBar";
 import { useMaintenanceStatus } from "@/features/settings/hooks";
 import { useTelegram } from "@/features/telegram/TelegramProvider";
-import { setAccessToken } from "@/lib/apiClient";
-import { hasAdminAccess } from "@/lib/roles";
-import { useAuthStore } from "@/stores/authStore";
-
-interface NavLinkItem {
-  to: string;
-  label: string;
-  end?: boolean;
-}
-
-const PUBLIC_NAV_LINKS: NavLinkItem[] = [
-  { to: "/", label: "Home", end: true },
-  { to: "/draws", label: "Draws" },
-];
-
-const ACCOUNT_NAV_LINKS: NavLinkItem[] = [
-  { to: "/me/bids", label: "My Bids" },
-  { to: "/me/payments", label: "My Payments" },
-];
+import { MS, prefersReducedMotion, wait } from "@/lib/motion";
 
 /** Shows (and lets the visitor dismiss, for this tab only — it reappears on reload) the
  * site-wide maintenance banner an admin can toggle on from /admin/settings. */
@@ -39,7 +19,10 @@ function MaintenanceBanner() {
 
   return (
     <div className="flex items-center justify-between gap-2 border-b border-card-border bg-card px-4 py-2 text-sm text-fg">
-      <span>{data.maintenance_message ?? "We're making some improvements right now."}</span>
+      <span>
+        {data.maintenance_message ??
+          "We're making some improvements right now."}
+      </span>
       <button
         type="button"
         onClick={() => setDismissed(true)}
@@ -52,160 +35,94 @@ function MaintenanceBanner() {
   );
 }
 
-export function MainLayout() {
-  const { isTelegram } = useTelegram();
-  const user = useAuthStore((s) => s.user);
-  const setUser = useAuthStore((s) => s.setUser);
-  const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false);
+const isDraw = (path: string) => /^\/draws\/[^/]+$/.test(path);
 
-  async function handleLogout() {
-    await logoutRequest().catch(() => {});
-    setAccessToken(null);
-    setUser(null);
-    navigate("/");
+export function MainLayout() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { isTelegram } = useTelegram();
+  const main = useRef<HTMLElement>(null);
+
+  // A draw is pushed over the screen you came from, and that screen stays put when you come
+  // back: only a change between tabs fades the page through.
+  // Decided once per route change and then held, so a later re-render can't hand the page the
+  // entrance animation while it is already on screen.
+  const [nav, setNav] = useState({ path: pathname, tabFade: true });
+  if (nav.path !== pathname) {
+    setNav({
+      path: pathname,
+      tabFade: !(isDraw(pathname) || isDraw(nav.path)),
+    });
   }
 
-  // No background on the root: body paints the Theme B gradient, fixed to the viewport.
+  // Leaving a tab: the current page fades out quickly, then the next one fades in.
+  async function goTab(id: string) {
+    if (!prefersReducedMotion()) {
+      main.current?.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: MS.tabOut,
+        easing: "ease-in",
+        fill: "forwards",
+      });
+      await wait(MS.tabOut);
+    }
+    navigate(id);
+  }
+  // The app is phone-only: one centred column, no desktop layout. The body paints the Theme B
+  // gradient, fixed to the viewport, so nothing here sets a background.
   return (
     <div className={isTelegram ? "tg-safe-area min-h-dvh" : "min-h-dvh"}>
-      <MaintenanceBanner />
-      {!isTelegram && (
-        <header className="sticky top-0 z-40 border-b border-card-border bg-header backdrop-blur-header">
-          <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-7">
-              <Link to="/" className="shrink-0 transition-opacity hover:opacity-80">
-                <Logo />
-              </Link>
-              <nav className="hidden items-center gap-1 sm:flex">
-                {[...PUBLIC_NAV_LINKS, ...(user ? ACCOUNT_NAV_LINKS : [])].map((link) => (
-                  <NavLink
-                    key={link.to}
-                    to={link.to}
-                    end={link.end}
-                    className={({ isActive }) =>
-                      `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                        isActive
-                          ? "bg-selected text-fg"
-                          : "text-fg-muted hover:bg-chip hover:text-fg"
-                      }`
-                    }
-                  >
-                    {link.label}
-                  </NavLink>
-                ))}
-              </nav>
-            </div>
-            <div className="flex items-center gap-2">
-              {user ? (
-                <>
-                  <NotificationBell />
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setMenuOpen((v) => !v)}
-                      className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-on transition-transform hover:scale-105"
-                    >
-                      <UserIcon className="size-4" />
-                    </button>
-                    {menuOpen && (
-                      <div className="animate-fade-in-up absolute right-0 top-11 w-48 overflow-hidden rounded-xl border border-card-border bg-card py-1 shadow-card-hover">
-                        <Link
-                          to="/me"
-                          className="block px-3 py-2 text-sm text-fg hover:bg-chip"
-                          onClick={() => setMenuOpen(false)}
-                        >
-                          Profile
-                        </Link>
-                        <Link
-                          to="/me/payments"
-                          className="block px-3 py-2 text-sm text-fg hover:bg-chip"
-                          onClick={() => setMenuOpen(false)}
-                        >
-                          My Payments
-                        </Link>
-                        {hasAdminAccess(user.roles) && (
-                          <Link
-                            to="/admin/auctions"
-                            className="block px-3 py-2 text-sm font-medium text-primary hover:bg-chip"
-                            onClick={() => setMenuOpen(false)}
-                          >
-                            Admin dashboard
-                          </Link>
-                        )}
-                        <div className="my-1 border-t border-card-border" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            handleLogout();
-                          }}
-                          className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-sm text-red-700 hover:bg-red-600/10 dark:text-red-400"
-                        >
-                          <LogOut className="size-4" /> Log out
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <Button asChild size="sm">
-                  <Link to="/login">Log in</Link>
-                </Button>
-              )}
-            </div>
-          </div>
-        </header>
-      )}
-      <main className="mx-auto max-w-4xl px-4 py-6 pb-24 sm:pb-6">
-        <Outlet />
-      </main>
-      {!isTelegram && <Footer className="pb-20 sm:pb-0" />}
-      <MobileTabBar />
+      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col">
+        <MaintenanceBanner />
+        <main
+          ref={main}
+          key={pathname}
+          className={`flex-1 px-4 pb-4 pt-5 ${nav.tabFade ? "animate-tab-in" : ""}`}
+        >
+          <Outlet />
+        </main>
+        {!isTelegram && <Footer />}
+        <div className="h-28" aria-hidden="true" />
+      </div>
+      <BottomTabs onTab={goTab} />
+      <AuthSheet />
     </div>
   );
 }
 
-const TG_TABS = [
-  { to: "/", label: "Home", icon: Home, end: true },
-  { to: "/draws", label: "Draws", icon: Gavel },
-  { to: "/me/bids", label: "Bids", icon: ListOrdered },
-  { to: "/me", label: "Profile", icon: UserIcon },
-];
+const TABS = [
+  { id: "/", label: "Home", icon: Home },
+  { id: "/draws", label: "Draws", icon: Gavel, fillWhenActive: false },
+  { id: "/me/bids", label: "My bids", icon: Clock, fillWhenActive: false },
+  { id: "/me", label: "Profile", icon: UserIcon },
+] as const;
 
-/** Fixed bottom tab bar — the primary nav on any narrow viewport (mobile web, not just the
- * actual Telegram mini app), since the desktop header's nav links are hidden below `sm`. */
-function MobileTabBar() {
+/** The primary nav: the floating frosted tab bar, on every screen. */
+function BottomTabs({ onTab }: { onTab: (id: string) => void }) {
+  const { pathname } = useLocation();
+  // A draw's own page (/draws/:id) belongs to Auctions, where you came from; the Draws tab is
+  // the list at exactly /draws. Otherwise the longest matching prefix wins, so /me/bids lights
+  // "My bids" and not "Profile".
+  const active =
+    pathname === "/" || pathname.startsWith("/draws/")
+      ? "/"
+      : ([...TABS]
+          .sort((a, b) => b.id.length - a.id.length)
+          .find((t) => t.id !== "/" && pathname.startsWith(t.id))?.id ?? "");
+
   return (
-    <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-card-border bg-header backdrop-blur-header sm:hidden"
-      style={{ paddingBottom: "var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))" }}
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-5 z-40 mx-auto max-w-[430px] px-4"
+      style={{
+        paddingBottom:
+          "var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))",
+      }}
     >
-      {TG_TABS.map(({ to, label, icon: Icon, end }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={end}
-          className={({ isActive }) =>
-            `flex flex-1 flex-col items-center gap-1 py-2 text-tab-label font-medium transition-colors ${
-              isActive ? "text-fg" : "text-fg-muted"
-            }`
-          }
-        >
-          {({ isActive }) => (
-            <>
-              <span
-                className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-                  isActive ? "bg-selected" : ""
-                }`}
-              >
-                <Icon className="size-5" />
-              </span>
-              {label}
-            </>
-          )}
-        </NavLink>
-      ))}
-    </nav>
+      <TabBar
+        items={TABS}
+        value={active}
+        onChange={(id) => id !== active && onTab(id)}
+        className="pointer-events-auto"
+      />
+    </div>
   );
 }

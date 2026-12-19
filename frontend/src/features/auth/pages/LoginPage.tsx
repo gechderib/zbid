@@ -1,28 +1,21 @@
-import { Link, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
-import { Alert } from "@/components/ui/Alert";
+import { HomePage } from "@/features/auctions/pages/HomePage";
+import { useAuthSheet } from "@/stores/authSheetStore";
 
-import { AuthShell } from "../components/AuthShell";
-import { LoginForm } from "../components/LoginForm";
-
+/** /login is an entry point (deep links, protected routes): the feed with the log-in sheet open. */
 export function LoginPage() {
   const location = useLocation();
-  const justRegistered = Boolean((location.state as { justRegistered?: boolean } | null)?.justRegistered);
+  const open = useAuthSheet((s) => s.open);
 
-  return (
-    <AuthShell title="Welcome back" subtitle="Log in to join auctions and track your bids.">
-      {justRegistered && (
-        <Alert variant="success" className="mb-4">
-          Account created — log in to continue.
-        </Alert>
-      )}
-      <LoginForm />
-      <p className="mt-5 text-center text-sm text-fg-muted">
-        New here?{" "}
-        <Link to="/register" className="font-semibold text-primary hover:underline">
-          Create an account
-        </Link>
-      </p>
-    </AuthShell>
-  );
+  useEffect(() => {
+    const from = (
+      location.state as { from?: string | { pathname: string } } | null
+    )?.from;
+    const returnTo = typeof from === "string" ? from : from?.pathname;
+    open("login", { returnTo });
+  }, [location.state, open]);
+
+  return <HomePage />;
 }

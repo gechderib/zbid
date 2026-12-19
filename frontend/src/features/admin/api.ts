@@ -22,17 +22,26 @@ export async function listAdminAuctions(params: {
   limit?: number;
   offset?: number;
 }): Promise<AdminAuctionListResponse> {
-  const res = await apiClient.get<AdminAuctionListResponse>("/admin/auctions", { params });
+  const res = await apiClient.get<AdminAuctionListResponse>("/admin/auctions", {
+    params,
+  });
   return res.data;
 }
 
-export async function getAdminAuctionDetail(id: string): Promise<AdminAuctionDetail> {
+export async function getAdminAuctionDetail(
+  id: string,
+): Promise<AdminAuctionDetail> {
   const res = await apiClient.get<AdminAuctionDetail>(`/admin/auctions/${id}`);
   return res.data;
 }
 
-export async function createAuction(data: AuctionCreateInput): Promise<{ id: string; slug: string }> {
-  const res = await apiClient.post<{ id: string; slug: string }>("/admin/auctions", data);
+export async function createAuction(
+  data: AuctionCreateInput,
+): Promise<{ id: string; slug: string }> {
+  const res = await apiClient.post<{ id: string; slug: string }>(
+    "/admin/auctions",
+    data,
+  );
   return res.data;
 }
 
@@ -61,7 +70,9 @@ export async function listAdminUsers(params: {
   limit?: number;
   offset?: number;
 }): Promise<AdminUserListResponse> {
-  const res = await apiClient.get<AdminUserListResponse>("/admin/users", { params });
+  const res = await apiClient.get<AdminUserListResponse>("/admin/users", {
+    params,
+  });
   return res.data;
 }
 
@@ -76,12 +87,16 @@ export async function reactivateUser(id: string): Promise<AdminUser> {
 }
 
 export async function assignRole(id: string, role: string): Promise<AdminUser> {
-  const res = await apiClient.post<AdminUser>(`/admin/users/${id}/roles`, { role });
+  const res = await apiClient.post<AdminUser>(`/admin/users/${id}/roles`, {
+    role,
+  });
   return res.data;
 }
 
 export async function removeRole(id: string, role: string): Promise<AdminUser> {
-  const res = await apiClient.delete<AdminUser>(`/admin/users/${id}/roles/${role}`);
+  const res = await apiClient.delete<AdminUser>(
+    `/admin/users/${id}/roles/${role}`,
+  );
   return res.data;
 }
 
@@ -92,11 +107,15 @@ export async function listAdminPayments(params: {
   limit?: number;
   offset?: number;
 }): Promise<AdminPaymentListResponse> {
-  const res = await apiClient.get<AdminPaymentListResponse>("/admin/payments", { params });
+  const res = await apiClient.get<AdminPaymentListResponse>("/admin/payments", {
+    params,
+  });
   return res.data;
 }
 
-export async function getAdminPaymentDetail(id: string): Promise<AdminPaymentDetail> {
+export async function getAdminPaymentDetail(
+  id: string,
+): Promise<AdminPaymentDetail> {
   const res = await apiClient.get<AdminPaymentDetail>(`/admin/payments/${id}`);
   return res.data;
 }
@@ -106,8 +125,13 @@ export async function reconcilePayment(id: string): Promise<Payment> {
   return res.data;
 }
 
-export async function refundPayment(id: string, reason?: string): Promise<Payment> {
-  const res = await apiClient.post<Payment>(`/admin/payments/${id}/refund`, { reason });
+export async function refundPayment(
+  id: string,
+  reason?: string,
+): Promise<Payment> {
+  const res = await apiClient.post<Payment>(`/admin/payments/${id}/refund`, {
+    reason,
+  });
   return res.data;
 }
 
@@ -117,7 +141,9 @@ export async function listAdminAuditLogs(params: {
   limit?: number;
   offset?: number;
 }): Promise<AuditLogListResponse> {
-  const res = await apiClient.get<AuditLogListResponse>("/admin/audit-logs", { params });
+  const res = await apiClient.get<AuditLogListResponse>("/admin/audit-logs", {
+    params,
+  });
   return res.data;
 }
 
@@ -131,7 +157,9 @@ export async function getAdminSettings(): Promise<AdminSettings> {
   return res.data;
 }
 
-export async function updateAppSettings(data: AppSettingsUpdateInput): Promise<AppSettings> {
+export async function updateAppSettings(
+  data: AppSettingsUpdateInput,
+): Promise<AppSettings> {
   const res = await apiClient.patch<AppSettings>("/admin/settings", data);
   return res.data;
 }

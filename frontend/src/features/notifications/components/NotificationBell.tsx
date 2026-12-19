@@ -5,10 +5,15 @@ import { cn } from "@/lib/cn";
 
 import { useMarkNotificationRead, useNotifications } from "../hooks";
 
-function describe(notification: { type: string; payload: Record<string, unknown> }): string {
+function describe(notification: {
+  type: string;
+  payload: Record<string, unknown>;
+}): string {
   if (notification.type === "auction_result") {
     const title = String(notification.payload.auction_title ?? "an auction");
-    return notification.payload.won ? `You won "${title}"!` : `"${title}" has been settled.`;
+    return notification.payload.won
+      ? `You won "${title}"!`
+      : `"${title}" has been settled.`;
   }
   return notification.type;
 }
@@ -23,10 +28,10 @@ export function NotificationBell() {
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          className="relative rounded-full p-2 text-fg-muted transition-colors hover:bg-chip hover:text-fg"
+          className="relative flex size-10 items-center justify-center rounded-full text-fg transition-colors hover:bg-selected"
           aria-label="Notifications"
         >
-          <Bell className="size-5" />
+          <Bell className="size-[22px]" />
           {unreadCount > 0 && (
             <span className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-semibold text-white">
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -47,7 +52,9 @@ export function NotificationBell() {
               {notifications.map((notification) => (
                 <DropdownMenu.Item
                   key={notification.id}
-                  onSelect={() => !notification.read_at && markRead.mutate(notification.id)}
+                  onSelect={() =>
+                    !notification.read_at && markRead.mutate(notification.id)
+                  }
                   className={cn(
                     "cursor-pointer rounded-lg p-2.5 text-body text-fg outline-none hover:bg-chip",
                     !notification.read_at && "bg-primary/10",
