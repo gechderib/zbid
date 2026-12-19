@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // `localhost:8000` only resolves to the backend when this dev server itself runs bare-metal
 // on the host. Inside the Compose `frontend` container, "localhost" is that container's own
@@ -31,5 +31,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    // Playwright specs live in e2e/ and run with `npm run e2e`, not under vitest.
+    exclude: [...configDefaults.exclude, "e2e/**"],
   },
 });
