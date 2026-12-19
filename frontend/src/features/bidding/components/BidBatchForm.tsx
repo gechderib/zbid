@@ -171,7 +171,7 @@ export function BidBatchForm({
                   type="button"
                   variant="ghost"
                   size="md"
-                  className="shrink-0 !w-11 !px-0 text-red-500"
+                  className="shrink-0 !w-11 !px-0 text-red-700 dark:text-red-400"
                   onClick={() => removeRow(i)}
                   aria-label={`Remove bid ${i + 1}`}
                 >
@@ -188,24 +188,24 @@ export function BidBatchForm({
         <button
           type="button"
           onClick={addRow}
-          className="flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800"
+          className="flex items-center gap-1.5 text-body font-semibold text-primary hover:text-primary/80"
         >
           <Plus className="size-4" aria-hidden="true" />
           Bid multiple amounts at once
         </button>
       )}
 
-      <p className="text-xs text-ink-400">
+      <p className="text-caption text-fg-muted">
         Up to {precision} decimal place{precision === 1 ? "" : "s"} — e.g. {exampleAmount}. The
         service fee is charged per bid and is non-refundable, win or not.
       </p>
 
-      <div className="flex items-center justify-between rounded-xl bg-cream-100 px-3 py-2 text-sm">
-        <span className="text-ink-500">
+      <div className="flex items-center justify-between rounded-chip bg-chip px-3 py-2 text-body">
+        <span className="text-fg-muted">
           {amounts.length} bid{amounts.length === 1 ? "" : "s"} × {serviceFee} {currency}{" "}
           service fee
         </span>
-        <span className="font-bold text-ink-900">
+        <span className="font-semibold text-fg">
           {total} {currency}
         </span>
       </div>
@@ -214,14 +214,14 @@ export function BidBatchForm({
         <button
           type="button"
           onClick={() => setShowMethods(true)}
-          className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+          className="text-body font-semibold text-primary hover:text-primary/80"
         >
           Pay instantly with Telebirr, M-Pesa or CBE Birr — no redirect
         </button>
       )}
 
       {showMethods && (
-        <div className="space-y-2.5 rounded-xl border border-cream-300 p-3">
+        <div className="space-y-2.5 rounded-card border border-card-border p-3">
           <div className="flex items-center justify-between">
             <Label className="mb-0">Pay with</Label>
             <button
@@ -231,13 +231,13 @@ export function BidBatchForm({
                 setPayMethod(null);
                 setPhoneError(null);
               }}
-              className="text-xs font-semibold text-ink-500 hover:text-ink-700"
+              className="text-caption font-semibold text-fg-muted hover:text-fg"
             >
               Use redirect checkout instead
             </button>
           </div>
 
-          {methodsQuery.isLoading && <p className="text-sm text-ink-400">Loading methods…</p>}
+          {methodsQuery.isLoading && <p className="text-body text-fg-muted">Loading methods…</p>}
 
           {methodsQuery.data && (
             <div className="flex flex-wrap gap-2">
@@ -246,10 +246,10 @@ export function BidBatchForm({
                   key={method.slug}
                   type="button"
                   onClick={() => setPayMethod(method.slug)}
-                  className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  className={`rounded-chip border px-3 py-1.5 text-body font-semibold transition-colors ${
                     payMethod === method.slug
-                      ? "border-brand-500 bg-brand-50 text-brand-700"
-                      : "border-cream-400 bg-white text-ink-600 hover:border-brand-300"
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-card-border bg-card text-fg-muted hover:border-primary/40 hover:text-fg"
                   }`}
                 >
                   {method.name}
@@ -262,7 +262,7 @@ export function BidBatchForm({
             <div>
               <Label htmlFor="direct-charge-phone">Phone number</Label>
               <div className="flex items-stretch gap-2">
-                <span className="flex shrink-0 items-center rounded-xl border border-cream-400 bg-cream-200 px-3 text-sm font-semibold text-ink-700">
+                <span className="flex shrink-0 items-center rounded-chip border border-card-border bg-chip px-3 text-body font-semibold text-fg">
                   +251
                 </span>
                 <Input

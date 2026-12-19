@@ -81,7 +81,7 @@ export function AdminAuctionCreatePage() {
 
   return (
     <section className="max-w-2xl space-y-4">
-      <h1 className="text-xl font-semibold text-slate-900">New draw</h1>
+      <h1 className="text-xl font-semibold text-fg">New draw</h1>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {mutation.isError && (
@@ -100,7 +100,7 @@ export function AdminAuctionCreatePage() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            className="w-full rounded-xl border border-cream-400 bg-white px-3.5 py-2 text-sm text-ink-900 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15"
+            className="w-full rounded-xl border border-card-border bg-field px-3.5 py-2 text-sm text-fg focus:border-primary/40 focus:outline-none focus:ring-4 focus:ring-primary/30"
           />
         </Field>
 
@@ -126,7 +126,7 @@ export function AdminAuctionCreatePage() {
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="h-11 rounded-xl border border-cream-400 bg-white px-2 text-sm text-ink-900"
+                className="h-11 rounded-xl border border-card-border bg-field px-2 text-sm text-fg"
               >
                 <option value="ETB">ETB</option>
               </select>
@@ -187,13 +187,13 @@ export function AdminAuctionCreatePage() {
         <button
           type="button"
           onClick={() => setShowAdvanced((v) => !v)}
-          className="text-sm font-semibold text-brand-700 hover:text-brand-800"
+          className="text-sm font-semibold text-primary hover:text-primary/80"
         >
           {showAdvanced ? "Hide" : "Show"} advanced settings
         </button>
 
         {showAdvanced && (
-          <div className="space-y-4 rounded-xl border border-slate-200 p-4">
+          <div className="space-y-4 rounded-xl border border-card-border p-4">
             <div className="grid grid-cols-2 gap-3">
               <Field label="Max bids per person" htmlFor="max-bids">
                 <Input
@@ -221,7 +221,7 @@ export function AdminAuctionCreatePage() {
                   id="no-winner-policy"
                   value={noWinnerPolicy}
                   onChange={(e) => setNoWinnerPolicy(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-cream-400 bg-white px-3 text-sm text-ink-900"
+                  className="h-11 w-full rounded-xl border border-card-border bg-field px-3 text-sm text-fg"
                 >
                   <option value="LOWEST_OVERALL_BID">Lowest overall bid wins</option>
                   <option value="HOUSE_KEEPS_PRIZE">House keeps the prize</option>
@@ -232,7 +232,7 @@ export function AdminAuctionCreatePage() {
                   id="tie-breaking-policy"
                   value={tieBreakingPolicy}
                   onChange={(e) => setTieBreakingPolicy(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-cream-400 bg-white px-3 text-sm text-ink-900"
+                  className="h-11 w-full rounded-xl border border-card-border bg-field px-3 text-sm text-fg"
                 >
                   <option value="EARLIEST_SUBMISSION">Earliest submission</option>
                   <option value="RANDOM_DETERMINISTIC">Random (deterministic)</option>
@@ -250,7 +250,7 @@ export function AdminAuctionCreatePage() {
               />
             </Field>
 
-            <label className="flex items-center gap-2 text-sm text-ink-700">
+            <label className="flex items-center gap-2 text-sm text-fg">
               <input
                 type="checkbox"
                 checked={allowMultipleBids}
@@ -258,7 +258,7 @@ export function AdminAuctionCreatePage() {
               />
               Allow multiple bids per person
             </label>
-            <label className="flex items-center gap-2 text-sm text-ink-700">
+            <label className="flex items-center gap-2 text-sm text-fg">
               <input
                 type="checkbox"
                 checked={allowBidEdit}
@@ -266,7 +266,7 @@ export function AdminAuctionCreatePage() {
               />
               Allow editing an existing bid
             </label>
-            <label className="flex items-center gap-2 text-sm text-ink-700">
+            <label className="flex items-center gap-2 text-sm text-fg">
               <input
                 type="checkbox"
                 checked={allowBidCancel}
@@ -274,7 +274,7 @@ export function AdminAuctionCreatePage() {
               />
               Allow cancelling a bid
             </label>
-            <label className="flex items-center gap-2 text-sm text-ink-700">
+            <label className="flex items-center gap-2 text-sm text-fg">
               <input
                 type="checkbox"
                 checked={feeRefundable}

@@ -23,8 +23,8 @@ export function MyPaymentsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-bold text-ink-900">My Payments</h1>
-        <p className="mt-1 text-sm text-ink-500">Every participation payment you've made.</p>
+        <h1 className="text-title font-semibold text-fg">My Payments</h1>
+        <p className="mt-1 text-body text-fg-muted">Every participation payment you've made.</p>
       </div>
 
       {isLoading ? (
@@ -45,14 +45,14 @@ export function MyPaymentsPage() {
             >
               <Card>
                 <CardContent className="flex items-center gap-4 pt-4">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-chip bg-primary/10 text-primary">
                     <Receipt className="size-5" aria-hidden="true" />
                   </div>
                   <div className="flex-1">
-                    <p className="font-semibold text-ink-900">
+                    <p className="font-semibold text-fg">
                       {payment.amount} {payment.currency}
                     </p>
-                    <p className="text-xs text-ink-400">
+                    <p className="text-caption text-fg-muted">
                       {new Date(payment.initiated_at).toLocaleString()}
                     </p>
                   </div>

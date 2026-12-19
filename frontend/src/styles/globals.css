@@ -84,7 +84,7 @@ h4 {
 }
 
 ::selection {
-  @apply bg-brand-200 text-brand-900;
+  @apply bg-primary/20 text-fg;
 }
 
 /* Thin, subtle scrollbar — cosmetic only, never relied on for functionality. */
@@ -96,12 +96,12 @@ h4 {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-cream-300;
+  @apply rounded-full bg-fg-muted/30;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-cream-400;
+  @apply bg-fg-muted/50;
 }
 
 /* Telegram Mini App safe-area support (docs: frontend/src/features/telegram) */
@@ -141,13 +141,6 @@ h4 {
     font-variant-numeric: tabular-nums;
   }
 
-  /* Animated brand-colored mesh backdrop for hero/auth sections. Decorative only — marked
-     aria-hidden wherever it's used. */
-  .mesh-bg {
-    @apply bg-mesh-brand bg-brand-950;
-    background-size: 150% 150%;
-  }
-
   /* Skeleton loading shimmer, used in place of a bare spinner for list/content placeholders. */
   .skeleton {
     @apply relative overflow-hidden rounded-lg bg-chip;
@@ -168,9 +161,6 @@ h4 {
   @media (prefers-reduced-motion: reduce) {
     .skeleton::after,
     .animate-beat,
-    .animate-float,
-    .animate-float-delayed,
-    .animate-gradient-x,
     .animate-pulse-ring,
     .animate-fade-in-up,
     .animate-fade-in {

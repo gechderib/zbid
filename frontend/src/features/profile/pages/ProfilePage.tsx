@@ -67,17 +67,17 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-lg space-y-4 pb-4">
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-ink-900 via-ink-900 to-brand-900 p-5 text-cream shadow-card">
+      <div className="relative overflow-hidden rounded-card border border-card-border bg-card p-5 text-fg shadow-card">
         <div className="flex items-center gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-white/10 font-display text-xl font-bold">
+          <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary text-title font-semibold text-primary-on">
             {initial}
           </div>
           <div className="min-w-0">
-            <p className="truncate font-display text-lg font-bold">{identifier}</p>
+            <p className="truncate text-label font-semibold text-fg">{identifier}</p>
             {user.email && user.phone && (
-              <p className="truncate text-xs text-cream/60">{user.email}</p>
+              <p className="truncate text-caption text-fg-muted">{user.email}</p>
             )}
-            <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold">
+            <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-badge bg-chip px-2.5 py-1 text-caption font-semibold text-fg">
               <ShieldCheck className="size-3.5" aria-hidden="true" />
               {user.status === "ACTIVE" ? "Verified bidder" : user.status.replace("_", " ").toLowerCase()}
             </span>
@@ -92,12 +92,12 @@ export function ProfilePage() {
         <CardContent className="grid grid-cols-2 gap-4">
           <div>
             <Label>Phone</Label>
-            <p className="text-sm font-medium text-ink-700">{user.phone ?? "—"}</p>
+            <p className="text-body font-medium text-fg">{user.phone ?? "—"}</p>
           </div>
           {user.email && (
             <div>
               <Label>Email</Label>
-              <p className="text-sm font-medium text-ink-700">{user.email}</p>
+              <p className="text-body font-medium text-fg">{user.email}</p>
             </div>
           )}
           <div>
@@ -107,8 +107,8 @@ export function ProfilePage() {
           <div>
             <Label>Two-factor authentication</Label>
             <span
-              className={`inline-flex items-center gap-1.5 text-sm font-medium ${
-                user.mfa_enabled ? "text-brand-700" : "text-ink-400"
+              className={`inline-flex items-center gap-1.5 text-body font-medium ${
+                user.mfa_enabled ? "text-primary" : "text-fg-muted"
               }`}
             >
               {user.mfa_enabled ? (
@@ -128,7 +128,7 @@ export function ProfilePage() {
             <CardTitle>Add a password</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-sm text-ink-500">
+            <p className="text-body text-fg-muted">
               You signed in through Telegram, so you don't have a password yet. Add one to also
               log in through the website with your phone number.
             </p>
@@ -188,7 +188,7 @@ export function ProfilePage() {
         type="button"
         onClick={handleLogout}
         disabled={loggingOut}
-        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-cream-300/80 bg-white px-4 py-3 text-sm font-semibold text-red-600 shadow-card transition-colors hover:bg-red-50 disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-2 rounded-card border border-card-border bg-card px-4 py-3 text-body font-semibold text-red-700 shadow-card transition-colors hover:bg-red-600/10 dark:text-red-400 disabled:opacity-60"
       >
         <LogOut className="size-4" aria-hidden="true" />
         {loggingOut ? "Logging out…" : "Log out"}

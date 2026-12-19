@@ -38,13 +38,13 @@ function MaintenanceBanner() {
   if (!data?.maintenance_mode || dismissed) return null;
 
   return (
-    <div className="flex items-center justify-between gap-2 bg-brand-900 px-4 py-2 text-sm text-cream">
+    <div className="flex items-center justify-between gap-2 border-b border-card-border bg-card px-4 py-2 text-sm text-fg">
       <span>{data.maintenance_message ?? "We're making some improvements right now."}</span>
       <button
         type="button"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss"
-        className="shrink-0 text-cream/70 hover:text-cream"
+        className="shrink-0 text-fg-muted hover:text-fg"
       >
         <X className="size-4" />
       </button>
@@ -66,17 +66,12 @@ export function MainLayout() {
     navigate("/");
   }
 
+  // No background on the root: body paints the Theme B gradient, fixed to the viewport.
   return (
-    <div
-      className={
-        isTelegram
-          ? "tg-safe-area min-h-dvh bg-cream-100"
-          : "min-h-dvh bg-cream-100 bg-[radial-gradient(circle_at_top,theme(colors.brand.50),theme(colors.cream.100)_55%)]"
-      }
-    >
+    <div className={isTelegram ? "tg-safe-area min-h-dvh" : "min-h-dvh"}>
       <MaintenanceBanner />
       {!isTelegram && (
-        <header className="glass sticky top-0 z-40 border-b border-cream-300/70">
+        <header className="sticky top-0 z-40 border-b border-card-border bg-header backdrop-blur-header">
           <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
             <div className="flex items-center gap-7">
               <Link to="/" className="shrink-0 transition-opacity hover:opacity-80">
@@ -91,8 +86,8 @@ export function MainLayout() {
                     className={({ isActive }) =>
                       `rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                         isActive
-                          ? "bg-brand-50 text-brand-700"
-                          : "text-ink-600 hover:bg-cream-200 hover:text-ink-900"
+                          ? "bg-selected text-fg"
+                          : "text-fg-muted hover:bg-chip hover:text-fg"
                       }`
                     }
                   >
@@ -109,22 +104,22 @@ export function MainLayout() {
                     <button
                       type="button"
                       onClick={() => setMenuOpen((v) => !v)}
-                      className="flex size-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-400 to-brand-700 text-white shadow-glow transition-transform hover:scale-105"
+                      className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-on transition-transform hover:scale-105"
                     >
                       <UserIcon className="size-4" />
                     </button>
                     {menuOpen && (
-                      <div className="animate-fade-in-up absolute right-0 top-11 w-48 overflow-hidden rounded-xl border border-cream-300 bg-white py-1 shadow-card-hover">
+                      <div className="animate-fade-in-up absolute right-0 top-11 w-48 overflow-hidden rounded-xl border border-card-border bg-card py-1 shadow-card-hover">
                         <Link
                           to="/me"
-                          className="block px-3 py-2 text-sm text-ink-700 hover:bg-cream-100"
+                          className="block px-3 py-2 text-sm text-fg hover:bg-chip"
                           onClick={() => setMenuOpen(false)}
                         >
                           Profile
                         </Link>
                         <Link
                           to="/me/payments"
-                          className="block px-3 py-2 text-sm text-ink-700 hover:bg-cream-100"
+                          className="block px-3 py-2 text-sm text-fg hover:bg-chip"
                           onClick={() => setMenuOpen(false)}
                         >
                           My Payments
@@ -132,20 +127,20 @@ export function MainLayout() {
                         {hasAdminAccess(user.roles) && (
                           <Link
                             to="/admin/auctions"
-                            className="block px-3 py-2 text-sm font-medium text-brand-700 hover:bg-cream-100"
+                            className="block px-3 py-2 text-sm font-medium text-primary hover:bg-chip"
                             onClick={() => setMenuOpen(false)}
                           >
                             Admin dashboard
                           </Link>
                         )}
-                        <div className="my-1 border-t border-cream-200" />
+                        <div className="my-1 border-t border-card-border" />
                         <button
                           type="button"
                           onClick={() => {
                             setMenuOpen(false);
                             handleLogout();
                           }}
-                          className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+                          className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-sm text-red-700 hover:bg-red-600/10 dark:text-red-400"
                         >
                           <LogOut className="size-4" /> Log out
                         </button>
@@ -183,7 +178,7 @@ const TG_TABS = [
 function MobileTabBar() {
   return (
     <nav
-      className="glass fixed inset-x-0 bottom-0 z-40 flex border-t border-cream-300/70 sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-card-border bg-header backdrop-blur-header sm:hidden"
       style={{ paddingBottom: "var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))" }}
     >
       {TG_TABS.map(({ to, label, icon: Icon, end }) => (
@@ -192,8 +187,8 @@ function MobileTabBar() {
           to={to}
           end={end}
           className={({ isActive }) =>
-            `flex flex-1 flex-col items-center gap-1 py-2 text-xs font-medium transition-colors ${
-              isActive ? "text-brand-700" : "text-ink-400"
+            `flex flex-1 flex-col items-center gap-1 py-2 text-tab-label font-medium transition-colors ${
+              isActive ? "text-fg" : "text-fg-muted"
             }`
           }
         >
@@ -201,7 +196,7 @@ function MobileTabBar() {
             <>
               <span
                 className={`flex size-8 items-center justify-center rounded-full transition-colors ${
-                  isActive ? "bg-brand-100" : ""
+                  isActive ? "bg-selected" : ""
                 }`}
               >
                 <Icon className="size-5" />

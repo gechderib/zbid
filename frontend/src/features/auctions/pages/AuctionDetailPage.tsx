@@ -62,15 +62,15 @@ export function AuctionDetailPage() {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-display text-2xl font-bold text-ink-900 sm:text-3xl">
+            <h1 className="text-title font-semibold text-fg">
               {auction.title}
             </h1>
             <AuctionStatusBadge status={auction.status} />
           </div>
           {auction.prize_estimated_value && (
-            <p className="mt-1 text-sm text-ink-500">
+            <p className="mt-1 text-body text-fg-muted">
               Estimated value:{" "}
-              <span className="font-semibold text-ink-700">
+              <span className="font-semibold text-fg">
                 {auction.prize_estimated_value} {auction.currency}
               </span>
             </p>
@@ -79,22 +79,22 @@ export function AuctionDetailPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat icon={Clock} label={isOpen ? "Closes in" : "Opens in"} tone="brand">
+        <Stat icon={Clock} label={isOpen ? "Closes in" : "Opens in"} tone="primary">
           <CountdownTimer target={isOpen ? auction.closes_at : auction.opens_at} showIcon={false} />
         </Stat>
-        <Stat icon={Users} label="Participants" tone="neutral">
+        <Stat icon={Users} label="Participants">
           {auction.participant_count}
         </Stat>
-        <Stat icon={Coins} label="Service fee" tone="mint">
+        <Stat icon={Coins} label="Service fee" tone="primary">
           {auction.participation_fee} {auction.currency}
         </Stat>
         {auction.rules && (
-          <Stat icon={Gavel} label="Bid range" tone="neutral">
+          <Stat icon={Gavel} label="Bid range">
             {auction.rules.min_bid}–{auction.rules.max_bid}
           </Stat>
         )}
       </div>
-      <p className="-mt-3 text-xs text-ink-400">
+      <p className="-mt-3 text-caption text-fg-muted">
         The service fee is charged per bid and is non-refundable, whether or not you win.
       </p>
 
@@ -103,7 +103,7 @@ export function AuctionDetailPage() {
           <button
             type="button"
             onClick={() => setShowDetails((v) => !v)}
-            className="flex items-center gap-1 text-sm font-semibold text-brand-700 hover:text-brand-800"
+            className="flex items-center gap-1 text-body font-semibold text-primary hover:text-primary/80"
           >
             {showDetails ? "Show less" : "Show more"}
             {showDetails ? (
@@ -116,16 +116,16 @@ export function AuctionDetailPage() {
           {showDetails && (
             <div className="animate-fade-in-up mt-3 space-y-4">
               {auction.description && (
-                <p className="leading-relaxed text-ink-600">{auction.description}</p>
+                <p className="leading-relaxed text-fg">{auction.description}</p>
               )}
 
               {auction.rules && (
                 <Card>
                   <CardContent className="space-y-3 pt-5">
-                    <p className="font-display font-semibold text-ink-900">
+                    <p className="text-label font-semibold text-fg">
                       How this draw works
                     </p>
-                    <ul className="space-y-2.5 text-sm text-ink-600">
+                    <ul className="space-y-2.5 text-body text-fg">
                       <RuleItem icon={Gavel}>
                         Any amount, up to {auction.rules.bid_precision} decimal place
                         {auction.rules.bid_precision === 1 ? "" : "s"}
@@ -158,50 +158,46 @@ export function AuctionDetailPage() {
 
       {auction.status === "COMPLETED" && result && (
         <Card
-          className={
-            result.i_am_the_winner
-              ? "border-mint-300 bg-gradient-to-br from-mint-50 to-white shadow-glow"
-              : undefined
-          }
+          className={result.i_am_the_winner ? "ring-1 ring-primary/30" : undefined}
         >
           <CardContent className="space-y-1 pt-5">
-            <p className="flex items-center gap-2 font-display font-semibold text-ink-900">
-              {result.i_am_the_winner && <PartyPopper className="size-5 text-brand-600" />}
+            <p className="flex items-center gap-2 text-label font-semibold text-fg">
+              {result.i_am_the_winner && <PartyPopper className="size-5 text-primary" />}
               Result
             </p>
             {result.winning_amount ? (
-              <p className="text-sm text-ink-600">
+              <p className="text-body text-fg">
                 Winning amount:{" "}
-                <span className="font-semibold text-ink-900">
+                <span className="font-semibold text-fg">
                   {formatAmount(result.winning_amount)}
                 </span>
                 {result.i_am_the_winner && (
-                  <span className="ml-2 font-bold text-brand-700">You won this draw!</span>
+                  <span className="ml-2 font-semibold text-primary">You won this draw!</span>
                 )}
               </p>
             ) : (
-              <p className="text-sm text-ink-600">No qualifying winner for this draw.</p>
+              <p className="text-body text-fg">No qualifying winner for this draw.</p>
             )}
-            <p className="text-xs text-ink-400">
+            <p className="text-caption text-fg-muted">
               {result.qualifying_bid_count} unique bid(s) out of {result.total_bid_count} total
             </p>
 
             {result.i_am_the_winner && result.claim_payment_status && (
-              <div className="mt-3 border-t border-cream-200 pt-3">
+              <div className="mt-3 border-t border-card-border pt-3">
                 {claimMutation.isError && (
                   <Alert variant="error">
                     {getApiErrorMessage(claimMutation.error, "Couldn't start your claim payment.")}
                   </Alert>
                 )}
                 {result.claim_payment_status === "SUCCESS" ? (
-                  <p className="text-sm font-semibold text-brand-700">
+                  <p className="text-body font-semibold text-primary">
                     Prize claimed — your payment has been received.
                   </p>
                 ) : UNCLAIMABLE_STATUSES.has(result.claim_payment_status) ? (
-                  <p className="text-sm text-ink-500">The window to claim this prize has passed.</p>
+                  <p className="text-body text-fg-muted">The window to claim this prize has passed.</p>
                 ) : (
                   <>
-                    <p className="mb-2 text-sm text-ink-600">
+                    <p className="mb-2 text-body text-fg">
                       Pay your winning bid amount to claim the prize
                       {result.claim_deadline && (
                         <>
@@ -226,7 +222,7 @@ export function AuctionDetailPage() {
       )}
 
       {isOpen && (
-        <Card className="border-brand-200/80 shadow-glow">
+        <Card className="ring-1 ring-primary/30">
           <CardContent className="space-y-4 pt-5">
             {user ? (
               auction.rules && (
@@ -253,9 +249,8 @@ export function AuctionDetailPage() {
 }
 
 const STAT_TONES = {
-  brand: "bg-brand-50 text-brand-700",
-  mint: "bg-mint-300/20 text-brand-800",
-  neutral: "bg-cream-200 text-ink-600",
+  primary: "bg-primary/10 text-primary",
+  neutral: "bg-chip text-fg-muted",
 };
 
 function Stat({
@@ -270,14 +265,14 @@ function Stat({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-cream-300/80 bg-white p-3 shadow-card">
+    <div className="rounded-card-image border border-card-border bg-card p-3 shadow-card">
       <div
-        className={`mb-2 flex size-7 items-center justify-center rounded-lg ${STAT_TONES[tone]}`}
+        className={`mb-2 flex size-7 items-center justify-center rounded-chip ${STAT_TONES[tone]}`}
       >
         <Icon className="size-4" aria-hidden="true" />
       </div>
-      <div className="text-xs text-ink-500">{label}</div>
-      <div className="mt-0.5 text-sm font-bold text-ink-900">{children}</div>
+      <div className="text-caption text-fg-muted">{label}</div>
+      <div className="mt-0.5 text-label font-semibold text-fg">{children}</div>
     </div>
   );
 }
@@ -285,7 +280,7 @@ function Stat({
 function RuleItem({ icon: Icon, children }: { icon: typeof Gavel; children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2.5">
-      <Icon className="mt-0.5 size-4 shrink-0 text-brand-500" aria-hidden="true" />
+      <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
       <span>{children}</span>
     </li>
   );

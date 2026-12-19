@@ -23,11 +23,11 @@ const STATUS_OPTIONS = [
 const PURPOSE_OPTIONS = ["", "BID_FEE", "PRIZE_CLAIM"];
 
 const STATUS_TONE: Record<string, string> = {
-  SUCCESS: "bg-emerald-100 text-emerald-700",
-  REFUNDED: "bg-amber-100 text-amber-700",
-  FAILED: "bg-red-100 text-red-700",
-  CANCELLED: "bg-red-100 text-red-700",
-  EXPIRED: "bg-slate-100 text-slate-500",
+  SUCCESS: "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400",
+  REFUNDED: "bg-amber-600/10 text-amber-700 dark:text-amber-400",
+  FAILED: "bg-red-600/10 text-red-700 dark:text-red-400",
+  CANCELLED: "bg-red-600/10 text-red-700 dark:text-red-400",
+  EXPIRED: "bg-chip text-fg-muted",
 };
 
 export function AdminPaymentsPage() {
@@ -40,13 +40,13 @@ export function AdminPaymentsPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold text-slate-900">Payments & Finance</h1>
+      <h1 className="text-xl font-semibold text-fg">Payments & Finance</h1>
 
       <div className="flex flex-wrap gap-2">
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="h-11 rounded-xl border border-cream-400 bg-white px-3 text-sm text-ink-900"
+          className="h-11 rounded-xl border border-card-border bg-field px-3 text-sm text-fg"
         >
           {STATUS_OPTIONS.map((s) => (
             <option key={s} value={s}>
@@ -57,7 +57,7 @@ export function AdminPaymentsPage() {
         <select
           value={purpose}
           onChange={(e) => setPurpose(e.target.value)}
-          className="h-11 rounded-xl border border-cream-400 bg-white px-3 text-sm text-ink-900"
+          className="h-11 rounded-xl border border-card-border bg-field px-3 text-sm text-fg"
         >
           {PURPOSE_OPTIONS.map((p) => (
             <option key={p} value={p}>
@@ -68,16 +68,16 @@ export function AdminPaymentsPage() {
       </div>
 
       {isLoading && <Spinner />}
-      {isError && <p className="text-sm text-red-600">Couldn't load payments.</p>}
+      {isError && <p className="text-sm text-red-700 dark:text-red-400">Couldn't load payments.</p>}
 
       {data && data.items.length === 0 && (
         <EmptyState icon={CreditCard} title="No payments found" description="Try a different filter." />
       )}
 
       {data && data.items.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-card-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-card-border bg-chip text-xs uppercase tracking-wide text-fg-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Reference</th>
                 <th className="px-4 py-2.5 font-medium">Purpose</th>
@@ -87,32 +87,32 @@ export function AdminPaymentsPage() {
                 <th className="px-4 py-2.5 font-medium">Initiated</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-card-border">
               {data.items.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50">
+                <tr key={p.id} className="hover:bg-chip">
                   <td className="px-4 py-2.5">
                     <Link
                       to={`/admin/payments/${p.id}`}
-                      className="font-mono text-xs font-medium text-slate-900 hover:underline"
+                      className="text-xs font-medium text-fg hover:underline"
                     >
                       {p.internal_reference}
                     </Link>
                   </td>
-                  <td className="px-4 py-2.5 text-slate-600">{p.purpose}</td>
-                  <td className="px-4 py-2.5 text-slate-700">
+                  <td className="px-4 py-2.5 text-fg">{p.purpose}</td>
+                  <td className="px-4 py-2.5 text-fg">
                     {formatAmount(p.amount)} {p.currency}
                   </td>
                   <td className="px-4 py-2.5">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        STATUS_TONE[p.status] ?? "bg-slate-100 text-slate-600"
+                        STATUS_TONE[p.status] ?? "bg-chip text-fg"
                       }`}
                     >
                       {p.status}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-slate-500">{p.payment_method ?? "redirect"}</td>
-                  <td className="px-4 py-2.5 text-slate-500">
+                  <td className="px-4 py-2.5 text-fg-muted">{p.payment_method ?? "redirect"}</td>
+                  <td className="px-4 py-2.5 text-fg-muted">
                     {new Date(p.initiated_at).toLocaleString()}
                   </td>
                 </tr>

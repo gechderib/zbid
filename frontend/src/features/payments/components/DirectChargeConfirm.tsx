@@ -43,11 +43,11 @@ export function DirectChargeConfirm({
   if (isSuccess) {
     return (
       <div className="flex flex-col items-center gap-2 py-6 text-center">
-        <div className="flex size-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white">
+        <div className="flex size-14 items-center justify-center rounded-card-image bg-emerald-600/10 text-emerald-700 dark:text-emerald-400">
           <CheckCircle2 className="size-7" />
         </div>
-        <p className="font-display font-semibold text-ink-900">Payment confirmed</p>
-        <p className="text-sm text-ink-500">You're in — good luck!</p>
+        <p className="text-label font-semibold text-fg">Payment confirmed</p>
+        <p className="text-body text-fg-muted">You're in — good luck!</p>
         <Button className="mt-2" onClick={onSettled}>
           Done
         </Button>
@@ -58,11 +58,11 @@ export function DirectChargeConfirm({
   if (isFailed) {
     return (
       <div className="flex flex-col items-center gap-2 py-6 text-center">
-        <div className="flex size-14 items-center justify-center rounded-2xl bg-red-50 text-red-600">
+        <div className="flex size-14 items-center justify-center rounded-card-image bg-red-600/10 text-red-700 dark:text-red-400">
           <XCircle className="size-7" />
         </div>
-        <p className="font-display font-semibold text-ink-900">Payment not completed</p>
-        <p className="text-sm text-ink-500">Status: {status?.toLowerCase()}.</p>
+        <p className="text-label font-semibold text-fg">Payment not completed</p>
+        <p className="text-body text-fg-muted">Status: {status?.toLowerCase()}.</p>
         <Button variant="outline" className="mt-2" onClick={onCancel}>
           Try again
         </Button>
@@ -73,11 +73,11 @@ export function DirectChargeConfirm({
   if (!isOtp) {
     return (
       <div className="flex flex-col items-center gap-2 py-6 text-center">
-        <div className="flex size-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-600">
+        <div className="flex size-14 items-center justify-center rounded-card-image bg-primary/10 text-primary">
           <Loader2 className="size-7 animate-spin" />
         </div>
-        <p className="font-display font-semibold text-ink-900">Approve the payment prompt</p>
-        <p className="text-sm text-ink-500">
+        <p className="text-label font-semibold text-fg">Approve the payment prompt</p>
+        <p className="text-body text-fg-muted">
           Check your phone for a USSD prompt from your provider and confirm it. This page updates
           automatically.
         </p>
@@ -90,7 +90,7 @@ export function DirectChargeConfirm({
 
   return (
     <div className="space-y-3 py-2">
-      <p className="text-sm text-ink-600">
+      <p className="text-body text-fg">
         Enter the one-time code your provider sent you to confirm the payment.
       </p>
       {otpDidNotWork && <Alert variant="error">That code didn't work. Try again.</Alert>}

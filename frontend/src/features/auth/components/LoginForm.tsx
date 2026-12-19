@@ -55,7 +55,7 @@ export function LoginForm() {
   if (mfaToken) {
     return (
       <form onSubmit={mfaForm.handleSubmit(onSubmitMfa)} className="space-y-4">
-        <p className="text-sm text-ink-600">
+        <p className="text-sm text-fg">
           Enter the 6-digit code from your authenticator app.
         </p>
         {serverError && <Alert variant="error">{serverError}</Alert>}

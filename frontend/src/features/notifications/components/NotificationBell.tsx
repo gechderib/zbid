@@ -23,7 +23,7 @@ export function NotificationBell() {
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
-          className="relative rounded-full p-2 text-ink-600 hover:bg-cream-200"
+          className="relative rounded-full p-2 text-fg-muted transition-colors hover:bg-chip hover:text-fg"
           aria-label="Notifications"
         >
           <Bell className="size-5" />
@@ -38,10 +38,10 @@ export function NotificationBell() {
         <DropdownMenu.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-80 rounded-xl border border-cream-300 bg-white p-2 shadow-lg"
+          className="z-50 w-80 rounded-xl border border-card-border bg-card p-2 shadow-card"
         >
           {!notifications || notifications.length === 0 ? (
-            <p className="p-3 text-sm text-ink-500">No notifications yet.</p>
+            <p className="p-3 text-body text-fg-muted">No notifications yet.</p>
           ) : (
             <div className="max-h-96 space-y-1 overflow-y-auto">
               {notifications.map((notification) => (
@@ -49,12 +49,12 @@ export function NotificationBell() {
                   key={notification.id}
                   onSelect={() => !notification.read_at && markRead.mutate(notification.id)}
                   className={cn(
-                    "cursor-pointer rounded-lg p-2.5 text-sm outline-none hover:bg-cream-100",
-                    !notification.read_at && "bg-brand-50/60",
+                    "cursor-pointer rounded-lg p-2.5 text-body text-fg outline-none hover:bg-chip",
+                    !notification.read_at && "bg-primary/10",
                   )}
                 >
-                  <p className="text-ink-800">{describe(notification)}</p>
-                  <p className="mt-0.5 text-xs text-ink-400">
+                  <p className="text-fg">{describe(notification)}</p>
+                  <p className="mt-0.5 text-caption text-fg-muted">
                     {new Date(notification.created_at).toLocaleString()}
                   </p>
                 </DropdownMenu.Item>

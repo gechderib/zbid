@@ -3,9 +3,9 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { Button } from "@/components/ui/Button";
+import { Chip } from "@/components/ui/Chip";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AuctionGridSkeleton } from "@/components/ui/Skeleton";
-import { cn } from "@/lib/cn";
 
 import { AuctionCard } from "../components/AuctionCard";
 import { useAuctions } from "../hooks";
@@ -51,10 +51,10 @@ export function HomePage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold text-ink-900 sm:text-3xl">
+          <h1 className="text-title font-semibold text-fg">
             Live draws
           </h1>
-          <p className="mt-1 text-sm text-ink-500">
+          <p className="mt-1 text-body text-fg-muted">
             Join, place the lowest unique bid, and win.
           </p>
         </div>
@@ -69,19 +69,9 @@ export function HomePage() {
       {hasLive && (
         <div className="flex flex-wrap gap-2">
           {SORTS.map((s) => (
-            <button
-              key={s.key}
-              type="button"
-              onClick={() => setSort(s.key)}
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all",
-                sort === s.key
-                  ? "bg-gradient-to-b from-brand-500 to-brand-700 text-cream shadow-glow"
-                  : "bg-cream-200 text-ink-700 hover:bg-cream-300",
-              )}
-            >
+            <Chip key={s.key} selected={sort === s.key} onClick={() => setSort(s.key)}>
               {s.label}
-            </button>
+            </Chip>
           ))}
         </div>
       )}

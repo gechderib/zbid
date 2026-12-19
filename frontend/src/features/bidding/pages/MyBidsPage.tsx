@@ -21,8 +21,8 @@ export function MyBidsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-bold text-ink-900">My Bids</h1>
-        <p className="mt-1 text-sm text-ink-500">Every bid you've placed, across every auction.</p>
+        <h1 className="text-title font-semibold text-fg">My Bids</h1>
+        <p className="mt-1 text-body text-fg-muted">Every bid you've placed, across every auction.</p>
       </div>
 
       {isLoading ? (
@@ -37,7 +37,7 @@ export function MyBidsPage() {
           title="No bids yet"
           description="Join an auction and place your first bid."
           action={
-            <Link to="/draws" className="text-sm font-semibold text-brand-700 hover:underline">
+            <Link to="/draws" className="text-body font-semibold text-primary hover:text-primary/80 hover:underline">
               Browse draws
             </Link>
           }
@@ -48,21 +48,21 @@ export function MyBidsPage() {
             <div key={bid.id} className="animate-fade-in-up" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
               <Card interactive>
                 <CardContent className="flex items-center gap-4 pt-4">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-600">
+                  <div className="flex size-11 shrink-0 items-center justify-center rounded-chip bg-primary/10 text-primary">
                     <Coins className="size-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <Link
                       to={`/draws/${bid.auction_id}`}
-                      className="block truncate font-semibold text-ink-900 hover:text-brand-700"
+                      className="block truncate font-semibold text-fg hover:text-primary"
                     >
                       {bid.auction_title}
                     </Link>
-                    <p className="text-sm text-ink-500">
+                    <p className="text-body text-fg-muted">
                       Bid amount:{" "}
-                      <span className="font-semibold text-ink-800">{formatAmount(bid.amount)}</span>
+                      <span className="font-semibold text-fg">{formatAmount(bid.amount)}</span>
                     </p>
-                    <p className="text-xs text-ink-400">
+                    <p className="text-caption text-fg-muted">
                       {new Date(bid.submitted_at).toLocaleString()}
                     </p>
                   </div>

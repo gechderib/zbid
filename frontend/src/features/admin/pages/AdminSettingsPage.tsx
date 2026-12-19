@@ -24,11 +24,11 @@ export function AdminSettingsPage() {
   }, [data]);
 
   if (isLoading) return <Spinner />;
-  if (isError || !data) return <p className="text-sm text-red-600">Couldn't load settings.</p>;
+  if (isError || !data) return <p className="text-sm text-red-700 dark:text-red-400">Couldn't load settings.</p>;
 
   return (
     <section className="max-w-xl space-y-6">
-      <h1 className="text-xl font-semibold text-slate-900">Settings</h1>
+      <h1 className="text-xl font-semibold text-fg">Settings</h1>
 
       {update.isError && (
         <Alert variant="error">
@@ -38,7 +38,7 @@ export function AdminSettingsPage() {
       {update.isSuccess && <Alert variant="success">Saved.</Alert>}
 
       <form
-        className="space-y-4 rounded-xl border border-slate-200 bg-white p-4"
+        className="space-y-4 rounded-xl border border-card-border bg-card p-4"
         onSubmit={(e) => {
           e.preventDefault();
           update.mutate({
@@ -58,12 +58,12 @@ export function AdminSettingsPage() {
             value={maxBidsPerBatch}
             onChange={(e) => setMaxBidsPerBatch(e.target.value)}
           />
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-fg-muted">
             How many different bid amounts a customer can submit in one checkout (hard ceiling: 200).
           </p>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-ink-700">
+        <label className="flex items-center gap-2 text-sm text-fg">
           <input
             type="checkbox"
             checked={maintenanceMode}
@@ -89,22 +89,22 @@ export function AdminSettingsPage() {
         </Button>
       </form>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4">
-        <h2 className="mb-2 font-semibold text-slate-900">Security (read-only)</h2>
-        <p className="mb-2 text-xs text-slate-500">
+      <div className="rounded-xl border border-card-border bg-card p-4">
+        <h2 className="mb-2 font-semibold text-fg">Security (read-only)</h2>
+        <p className="mb-2 text-xs text-fg-muted">
           These come from the server's environment configuration — changing them means editing
           the deployment's environment and restarting, not a form here.
         </p>
         <div className="space-y-1 text-sm">
           <div className="flex justify-between">
-            <span className="text-slate-500">Admin network restriction</span>
-            <span className="font-medium text-slate-900">
+            <span className="text-fg-muted">Admin network restriction</span>
+            <span className="font-medium text-fg">
               {data.security_config.admin_access_restriction_enabled ? "Enabled" : "Disabled"}
             </span>
           </div>
           <div>
-            <span className="text-slate-500">Allowed networks:</span>{" "}
-            <span className="font-mono text-xs text-slate-700">
+            <span className="text-fg-muted">Allowed networks:</span>{" "}
+            <span className="text-xs text-fg">
               {data.security_config.admin_allowed_networks.join(", ") || "none"}
             </span>
           </div>

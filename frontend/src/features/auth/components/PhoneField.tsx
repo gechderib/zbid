@@ -17,7 +17,7 @@ export function PhoneField({
     <div>
       <Label htmlFor="phone">Phone number</Label>
       <div className="flex items-stretch gap-2">
-        <span className="flex shrink-0 items-center rounded-xl border border-cream-400 bg-cream-200 px-3 text-sm font-semibold text-ink-700">
+        <span className="flex shrink-0 items-center rounded-xl border border-card-border bg-chip px-3 text-sm font-semibold text-fg">
           +251
         </span>
         <Input

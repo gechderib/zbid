@@ -50,20 +50,20 @@ export function AuctionsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-bold text-ink-900">Draws</h1>
-        <p className="mt-1 text-sm text-ink-500">Winners & next draws.</p>
+        <h1 className="text-title font-semibold text-fg">Draws</h1>
+        <p className="mt-1 text-body text-fg-muted">Winners & next draws.</p>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex w-fit rounded-full bg-cream-200 p-1">
+        <div className="inline-flex w-fit rounded-full bg-chip p-1">
           {TABS.map((t) => (
             <button
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
               className={cn(
-                "rounded-full px-4 py-1.5 text-sm font-semibold transition-all",
-                tab === t.key ? "bg-ink-900 text-cream shadow-card" : "text-ink-500 hover:text-ink-700",
+                "rounded-full px-4 py-1.5 text-body font-semibold transition-colors",
+                tab === t.key ? "bg-primary text-primary-on" : "text-fg-muted hover:text-fg",
               )}
             >
               {t.label}
@@ -71,7 +71,7 @@ export function AuctionsPage() {
           ))}
         </div>
         <div className="relative sm:w-64">
-          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-400" />
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-muted" />
           <Input
             placeholder="Search draws"
             className="pl-10"
@@ -84,7 +84,7 @@ export function AuctionsPage() {
       {isLoading ? (
         <div className="space-y-3">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 w-full rounded-2xl" />
+            <Skeleton key={i} className="h-20 w-full rounded-card" />
           ))}
         </div>
       ) : items.length === 0 ? (

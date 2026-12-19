@@ -15,29 +15,24 @@ export function AuthShell({
 }) {
   return (
     <div className="mx-auto flex min-h-[calc(100vh-10rem)] max-w-4xl items-center">
-      <div className="grid w-full overflow-hidden rounded-3xl border border-cream-300/80 bg-white shadow-card-hover md:grid-cols-2">
-        <div className="relative hidden flex-col justify-between overflow-hidden p-8 text-cream md:flex">
-          <div className="mesh-bg absolute inset-0" aria-hidden="true" />
-          <div
-            className="absolute -left-10 bottom-10 size-48 animate-float rounded-full bg-mint-400/20 blur-2xl"
-            aria-hidden="true"
-          />
-          <Link to="/" className="relative z-10">
+      <div className="grid w-full overflow-hidden rounded-card border border-card-border bg-card shadow-card md:grid-cols-2">
+        <div className="hidden flex-col justify-between border-r border-card-border p-8 text-fg md:flex">
+          <Link to="/">
             <Logo variant="light" />
           </Link>
-          <div className="relative z-10 space-y-4">
-            <h2 className="font-display text-2xl font-bold leading-snug">
+          <div className="space-y-4">
+            <h2 className="text-2xl font-semibold leading-snug">
               Fair auctions, settled by code — never by people.
             </h2>
-            <ul className="space-y-3 text-sm text-brand-100">
+            <ul className="space-y-3 text-sm text-fg-muted">
               <li className="flex items-center gap-2">
-                <ShieldCheck className="size-4 text-mint-300" /> Bids stay private, always
+                <ShieldCheck className="size-4 text-primary" /> Bids stay private, always
               </li>
               <li className="flex items-center gap-2">
-                <Sparkles className="size-4 text-mint-300" /> Results are reproducible
+                <Sparkles className="size-4 text-primary" /> Results are reproducible
               </li>
               <li className="flex items-center gap-2">
-                <Trophy className="size-4 text-mint-300" /> Lowest unique bid wins
+                <Trophy className="size-4 text-primary" /> Lowest unique bid wins
               </li>
             </ul>
           </div>
@@ -47,8 +42,8 @@ export function AuthShell({
           <div className="mb-6 md:hidden">
             <Logo />
           </div>
-          <h1 className="font-display text-2xl font-bold text-ink-900">{title}</h1>
-          <p className="mt-1 text-sm text-ink-500">{subtitle}</p>
+          <h1 className="text-2xl font-semibold text-fg">{title}</h1>
+          <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>
           <div className="mt-6">{children}</div>
         </div>
       </div>

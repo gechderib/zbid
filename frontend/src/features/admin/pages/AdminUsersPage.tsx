@@ -29,7 +29,7 @@ function RoleEditor({ user }: { user: AdminUser }) {
       {user.roles.map((role) => (
         <span
           key={role}
-          className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
+          className="flex items-center gap-1 rounded-full bg-chip px-2 py-0.5 text-xs font-medium text-fg"
         >
           {role}
           {role !== "CUSTOMER" && (
@@ -38,7 +38,7 @@ function RoleEditor({ user }: { user: AdminUser }) {
               aria-label={`Remove ${role}`}
               disabled={removeRole.isPending}
               onClick={() => removeRole.mutate({ id: user.id, role })}
-              className="text-slate-400 hover:text-red-600"
+              className="text-fg-muted hover:text-red-700 dark:hover:text-red-400"
             >
               <X className="size-3" />
             </button>
@@ -50,7 +50,7 @@ function RoleEditor({ user }: { user: AdminUser }) {
           <select
             value={picked}
             onChange={(e) => setPicked(e.target.value)}
-            className="h-7 rounded-md border border-slate-300 bg-white px-1.5 text-xs text-slate-700"
+            className="h-7 rounded-md border border-card-border bg-card px-1.5 text-xs text-fg"
           >
             <option value="">+ role</option>
             {available.map((r) => (
@@ -92,7 +92,7 @@ export function AdminUsersPage() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-semibold text-slate-900">Users</h1>
+      <h1 className="text-xl font-semibold text-fg">Users</h1>
 
       <div className="flex flex-wrap gap-2">
         <Input
@@ -104,7 +104,7 @@ export function AdminUsersPage() {
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="h-11 rounded-xl border border-cream-400 bg-white px-3 text-sm text-ink-900"
+          className="h-11 rounded-xl border border-card-border bg-field px-3 text-sm text-fg"
         >
           {STATUS_OPTIONS.map((s) => (
             <option key={s} value={s}>
@@ -115,16 +115,16 @@ export function AdminUsersPage() {
       </div>
 
       {isLoading && <Spinner />}
-      {isError && <p className="text-sm text-red-600">Couldn't load users.</p>}
+      {isError && <p className="text-sm text-red-700 dark:text-red-400">Couldn't load users.</p>}
 
       {data && data.items.length === 0 && (
         <EmptyState icon={Users} title="No users found" description="Try a different filter." />
       )}
 
       {data && data.items.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="overflow-hidden rounded-xl border border-card-border bg-card">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-card-border bg-chip text-xs uppercase tracking-wide text-fg-muted">
               <tr>
                 <th className="px-4 py-2.5 font-medium">Contact</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
@@ -133,18 +133,18 @@ export function AdminUsersPage() {
                 <th className="px-4 py-2.5 font-medium" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-card-border">
               {data.items.map((u) => (
                 <tr key={u.id}>
-                  <td className="px-4 py-2.5 text-slate-700">{u.email ?? u.phone}</td>
+                  <td className="px-4 py-2.5 text-fg">{u.email ?? u.phone}</td>
                   <td className="px-4 py-2.5">
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                         u.status === "SUSPENDED"
-                          ? "bg-red-100 text-red-700"
+                          ? "bg-red-600/10 text-red-700 dark:text-red-400"
                           : u.status === "ACTIVE"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-slate-100 text-slate-600"
+                            ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-400"
+                            : "bg-chip text-fg"
                       }`}
                     >
                       {u.status}
@@ -153,12 +153,12 @@ export function AdminUsersPage() {
                   <td className="px-4 py-2.5">
                     <RoleEditor user={u} />
                   </td>
-                  <td className="px-4 py-2.5 text-slate-500">
+                  <td className="px-4 py-2.5 text-fg-muted">
                     {new Date(u.created_at).toLocaleDateString()}
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     {u.id === currentUserId ? (
-                      <span className="text-xs text-slate-400">You</span>
+                      <span className="text-xs text-fg-muted">You</span>
                     ) : u.status === "SUSPENDED" ? (
                       <Button
                         size="sm"

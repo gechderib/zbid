@@ -17,9 +17,9 @@ export function LoginPage() {
         </Alert>
       )}
       <LoginForm />
-      <p className="mt-5 text-center text-sm text-ink-500">
+      <p className="mt-5 text-center text-sm text-fg-muted">
         New here?{" "}
-        <Link to="/register" className="font-semibold text-brand-700 hover:underline">
+        <Link to="/register" className="font-semibold text-primary hover:underline">
           Create an account
         </Link>
       </p>
